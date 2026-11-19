@@ -25,11 +25,12 @@ public class ukfDriveTest extends LinearOpMode {
                     bot.getRobotY() * IN_TO_M,
                     Math.toRadians(bot.getHeading())));
 
-            // UKF outputs tank-style left/right powers; convert to your mecanum drive.
+            // UKF outputs four mecanum wheel powers; split them back into driveMecanum's
+            // forward / strafe (+ = right) / rotate (+ = clockwise) so drive.java's motor
+            // directions are reused. If the robot strafes or turns the wrong way on the first
+            // test, negate mecanumStrafe() or mecanumRotate() here.
             UKF.MotorCommands cmd = ukf.getMotorCommands();
-            double forward = (cmd.frontLeft + cmd.frontRight) / 2.0;
-            double rotate = (cmd.frontLeft - cmd.frontRight) / 2.0;
-            bot.drive.driveMecanum(forward, 0, rotate);
+            bot.drive.driveMecanum(cmd.mecanumForward(), cmd.mecanumStrafe(), cmd.mecanumRotate());
 
             UKF.Estimate est = ukf.getEstimate();
             telemetry.addData("UKF X (in)", est.x / IN_TO_M);
