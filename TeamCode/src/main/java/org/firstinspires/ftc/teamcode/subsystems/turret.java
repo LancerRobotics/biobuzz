@@ -92,6 +92,23 @@ public class turret {
         return center + diff;
     }
 
+    public double calculateDistanceToTarget(
+            double robotX,
+            double robotY,
+            double targetX,
+            double targetYBelowMidline,
+            double targetYAboveMidline
+    ) {
+        double targetY = robotY < FIELD_MIDLINE_Y
+                ? targetYBelowMidline
+                : targetYAboveMidline;
+
+        double dx = targetX - robotX;
+        double dy = targetY - robotY;
+
+        return Math.hypot(dx, dy);
+    }
+
     /*
      Move the turret toward the requested cable-wrapped angle.
      */
