@@ -4,18 +4,22 @@ import java.io.PrintStream;
 import java.util.Locale;
 
 /**
- * Unscented Kalman filter for a four-wheeled (skid / differential steer) robot.
+ * Unscented Kalman filter for a four-wheeled mecanum robot.
  *
  * <p>Standalone: no simulation, hardware or FTC SDK dependencies. Only java.* is used.
  *
  * <p>State x = [X, Y, theta] (meters, meters, radians, theta wrapped to (-pi, pi]).
- * Motion inputs are the commanded forward velocity v (m/s) and turn rate omega (rad/s),
- * propagated through the exact nonlinear unicycle equations; no Jacobians are used anywhere.
+ * Motion inputs are the commanded robot-frame forward velocity vx (m/s), leftward strafe
+ * velocity vy (m/s) and counter-clockwise turn rate omega (rad/s), propagated through the exact
+ * nonlinear rigid-body equations; no Jacobians are used anywhere.
  * Each cycle takes two measurements: odometry (X, Y) and a heading reading (theta), each with
  * its own noise variance. After the update, motor powers for FL, FR, RL, RR are computed with
- * differential drive and proportional correction toward a target five meters forward of the
- * starting pose. The velocity / turn rate those powers actually produce is used as the motion
- * input for the next prediction step.
+ * mecanum kinematics: the robot translates straight toward the target pose (strafing as needed)
+ * while independently holding the target heading. The velocities those powers actually produce
+ * are used as the motion inputs for the next prediction step.
+ *
+ * <p>By default the target is {@link #TARGET_DISTANCE} straight ahead of the starting pose,
+ * facing the starting heading; any target pose can be given to the seven-argument constructor.
  *
  * <p>Public API: {@link #ingest(SensorReading)}, {@link #getEstimate()}, {@link #getMotorCommands()}.
  */
@@ -61,17 +65,19 @@ public class UKF {
     // ---------------------------------------------------------------------------------------
     // Drive / controller constants.
     // ---------------------------------------------------------------------------------------
-    /** Distance of the target straight ahead of the starting pose (m). */
+    /** Distance of the default target straight ahead of the starting pose (m). */
     public static final double TARGET_DISTANCE = 1.0;
-    /** Left-to-right wheel spacing (m). */
+    /** Left-to-right distance between wheel centers (m). */
     public static final double TRACK_WIDTH = 0.35; // MEASURE WHEN DRIVETRAIN DONE
+    /** Front-to-back distance between wheel centers (m). */
+    public static final double WHEEL_BASE = 0.30; // MEASURE WHEN DRIVETRAIN DONE
     /** Wheel surface speed at motor power 1.0 (m/s). */
     public static final double MAX_WHEEL_SPEED = 1.5; //MEASURE WHEN DONE
     /** Proportional gain on distance-to-target (1/s). */
     public static final double KP_LINEAR = 0.8;
-    /** Proportional gain on bearing-to-target error (1/s). */
+    /** Proportional gain on heading error relative to the target heading (1/s). */
     public static final double KP_ANGULAR = 2.5;
-    /** Forward speed cap before wheel normalization (m/s). */
+    /** Translation speed cap, in any direction, before wheel normalization (m/s). */
     public static final double MAX_LINEAR_SPEED = 1.0;
     /** Distance at which the robot is considered arrived and stops (m). */
     public static final double ARRIVAL_TOLERANCE = 0.01;
@@ -80,6 +86,12 @@ public class UKF {
      * Must exceed the estimate's position noise (~1-2 cm RMS) or the robot will dither in place.
      */
     public static final double ARRIVAL_RELEASE = 0.05;
+    /** Heading error allowed for arrival (rad); both this and ARRIVAL_TOLERANCE must hold. */
+    public static final double ARRIVAL_HEADING_TOLERANCE = Math.toRadians(2.0);
+    /** Once arrived, the robot resumes if the heading error exceeds this (rad). */
+    public static final double ARRIVAL_HEADING_RELEASE = Math.toRadians(6.0);
+    /** Mecanum rotation lever arm (TRACK_WIDTH + WHEEL_BASE) / 2 (m). */
+    private static final double MECANUM_K = (TRACK_WIDTH + WHEEL_BASE) / 2.0;
     /** |omega| below this uses the straight-line limit of the motion model (rad/s). */
     private static final double OMEGA_EPS = 1e-6;
 
@@ -156,6 +168,24 @@ public class UKF {
             this.rearRight = rr;
         }
 
+        /**
+         * Forward component in the {@code driveMecanum(forward, strafe, rotate)} convention
+         * (all wheels same direction).
+         */
+        public double mecanumForward() {
+            return (frontLeft + frontRight + rearLeft + rearRight) / 4.0;
+        }
+
+        /** Strafe component in that convention: positive = strafe RIGHT. */
+        public double mecanumStrafe() {
+            return (frontLeft - frontRight - rearLeft + rearRight) / 4.0;
+        }
+
+        /** Rotate component in that convention: positive = turn CLOCKWISE. */
+        public double mecanumRotate() {
+            return (frontLeft - frontRight + rearLeft - rearRight) / 4.0;
+        }
+
         @Override
         public String toString() {
             return String.format(Locale.US, "FL=%+.4f  FR=%+.4f  RL=%+.4f  RR=%+.4f",
@@ -170,9 +200,11 @@ public class UKF {
     private final double[][] P = new double[N][N];
     private final double targetX;
     private final double targetY;
+    private final double targetHeading;
 
-    private double commandedV = 0.0;      // m/s, input for the next prediction
-    private double commandedOmega = 0.0;  // rad/s, input for the next prediction
+    private double commandedVx = 0.0;     // m/s robot-frame forward, input for the next prediction
+    private double commandedVy = 0.0;     // m/s robot-frame leftward, input for the next prediction
+    private double commandedOmega = 0.0;  // rad/s counter-clockwise, input for the next prediction
     private MotorCommands motorCommands = new MotorCommands(0, 0, 0, 0);
     private boolean arrived = false;
 
@@ -185,16 +217,33 @@ public class UKF {
         this(startX, startY, startTheta, System.out);
     }
 
-    /** Creates a filter at the given starting pose; pass null for {@code log} to silence output. */
+    /**
+     * Creates a filter at the given starting pose with the default target (TARGET_DISTANCE
+     * straight ahead, same heading); pass null for {@code log} to silence output.
+     */
     public UKF(double startX, double startY, double startTheta, PrintStream log) {
+        this(startX, startY, startTheta,
+                startX + TARGET_DISTANCE * Math.cos(startTheta),
+                startY + TARGET_DISTANCE * Math.sin(startTheta),
+                startTheta, log);
+    }
+
+    /**
+     * Creates a filter at the given starting pose that drives to an arbitrary target pose
+     * (meters, meters, radians, same frame as the readings); pass null for {@code log} to
+     * silence output.
+     */
+    public UKF(double startX, double startY, double startTheta,
+               double targetX, double targetY, double targetHeading, PrintStream log) {
         x[0] = startX;
         x[1] = startY;
         x[2] = wrapAngle(startTheta);
         P[0][0] = P0_XY;
         P[1][1] = P0_XY;
         P[2][2] = P0_THETA;
-        targetX = startX + TARGET_DISTANCE * Math.cos(startTheta);
-        targetY = startY + TARGET_DISTANCE * Math.sin(startTheta);
+        this.targetX = targetX;
+        this.targetY = targetY;
+        this.targetHeading = wrapAngle(targetHeading);
         this.log = log;
     }
 
@@ -209,7 +258,7 @@ public class UKF {
 
     /**
      * Runs one full predict / update / control cycle for a timestamped reading.
-     * The prediction uses the velocity and turn rate commanded at the end of the previous cycle.
+     * The prediction uses the velocities and turn rate commanded at the end of the previous cycle.
      */
     public void ingest(SensorReading reading) {
         double dt = Double.isNaN(lastTimestamp) ? 0.0 : reading.timestampSec - lastTimestamp;
@@ -221,7 +270,8 @@ public class UKF {
 
         logf("%n==================== UKF cycle %d  t=%.4f s  dt=%.4f s ====================%n",
                 cycle, reading.timestampSec, dt);
-        logf("Inputs for prediction: v=%.4f m/s  omega=%.4f rad/s%n", commandedV, commandedOmega);
+        logf("Inputs for prediction: vx=%.4f m/s  vy=%.4f m/s  omega=%.4f rad/s%n",
+                commandedVx, commandedVy, commandedOmega);
 
         // ---------------- Predict ----------------
         double[][] sigma = generateSigmaPoints(x, P);
@@ -229,8 +279,8 @@ public class UKF {
 
         double[][] sigmaPred = new double[NUM_SIGMA][];
         for (int i = 0; i < NUM_SIGMA; i++) {
-            // Each sigma point is pushed through the exact nonlinear unicycle motion model.
-            sigmaPred[i] = motionModel(sigma[i], commandedV, commandedOmega, dt);
+            // Each sigma point is pushed through the exact nonlinear mecanum rigid-body motion model.
+            sigmaPred[i] = motionModel(sigma[i], commandedVx, commandedVy, commandedOmega, dt);
         }
         logMatrixRows("Sigma points AFTER motion model", sigmaPred);
 
@@ -296,8 +346,9 @@ public class UKF {
         // ---------------- Control ----------------
         computeMotorCommands();
         logf("Motor commands: %s%n", motorCommands);
-        logf("Next-cycle inputs: v=%.4f m/s  omega=%.4f rad/s  (target %.3f, %.3f)%n",
-                commandedV, commandedOmega, targetX, targetY);
+        logf("Next-cycle inputs: vx=%.4f m/s  vy=%.4f m/s  omega=%.4f rad/s  "
+                        + "(target %.3f, %.3f, %.3f rad)%n",
+                commandedVx, commandedVy, commandedOmega, targetX, targetY, targetHeading);
     }
 
     /** Returns the current filtered pose and covariance. */
@@ -314,17 +365,27 @@ public class UKF {
     // Models.
     // ---------------------------------------------------------------------------------------
 
-    /** Exact nonlinear unicycle integration over dt with constant v and omega. */
-    static double[] motionModel(double[] s, double v, double omega, double dt) {
+    /**
+     * Exact nonlinear rigid-body integration over dt with constant robot-frame velocity
+     * (vx forward, vy leftward) and turn rate omega (counter-clockwise).
+     *
+     * <p>The world-frame velocity is R(theta(t)) [vx, vy] with theta(t) = theta + omega t;
+     * integrating cos / sin of theta(t) in closed form gives the arc below.
+     */
+    static double[] motionModel(double[] s, double vx, double vy, double omega, double dt) {
         double theta = s[2];
         double nx, ny;
         if (Math.abs(omega) > OMEGA_EPS) {
             double thetaEnd = theta + omega * dt;
-            nx = s[0] + (v / omega) * (Math.sin(thetaEnd) - Math.sin(theta));
-            ny = s[1] - (v / omega) * (Math.cos(thetaEnd) - Math.cos(theta));
+            double dSin = Math.sin(thetaEnd) - Math.sin(theta);
+            double dCos = Math.cos(thetaEnd) - Math.cos(theta);
+            nx = s[0] + (vx * dSin + vy * dCos) / omega;
+            ny = s[1] + (-vx * dCos + vy * dSin) / omega;
         } else {
-            nx = s[0] + v * dt * Math.cos(theta);
-            ny = s[1] + v * dt * Math.sin(theta);
+            double c = Math.cos(theta);
+            double sn = Math.sin(theta);
+            nx = s[0] + (vx * c - vy * sn) * dt;
+            ny = s[1] + (vx * sn + vy * c) * dt;
         }
         return new double[]{nx, ny, wrapAngle(theta + omega * dt)};
     }
@@ -342,50 +403,63 @@ public class UKF {
         double dx = targetX - x[0];
         double dy = targetY - x[1];
         double distance = Math.hypot(dx, dy);
+        double headingError = wrapAngle(targetHeading - x[2]);
 
-        // Hysteresis: latch "arrived" inside the tolerance, release only past ARRIVAL_RELEASE,
-        // so estimate noise near the target does not toggle the motors on and off.
-        if (arrived && distance > ARRIVAL_RELEASE) {
+        // Hysteresis: latch "arrived" when inside both tolerances, release only past either
+        // release threshold, so estimate noise near the target does not toggle the motors.
+        if (arrived && (distance > ARRIVAL_RELEASE
+                || Math.abs(headingError) > ARRIVAL_HEADING_RELEASE)) {
             arrived = false;
-        } else if (!arrived && distance < ARRIVAL_TOLERANCE) {
+        } else if (!arrived && distance < ARRIVAL_TOLERANCE
+                && Math.abs(headingError) < ARRIVAL_HEADING_TOLERANCE) {
             arrived = true;
         }
 
-        double v;
-        double omega;
-        if (arrived) {
-            v = 0.0;
-            omega = 0.0;
-        } else {
-            double bearingError = wrapAngle(Math.atan2(dy, dx) - x[2]);
-            // Drive backward rather than spin around if the target ends up behind the robot.
-            double direction = 1.0;
-            if (Math.abs(bearingError) > Math.PI / 2) {
-                direction = -1.0;
-                bearingError = wrapAngle(bearingError + Math.PI);
+        double vx = 0.0;     // robot-frame forward (m/s)
+        double vy = 0.0;     // robot-frame leftward (m/s)
+        double omega = 0.0;  // counter-clockwise (rad/s)
+        if (!arrived) {
+            // Translate straight at the target: speed proportional to distance, capped.
+            if (distance > 1e-9) {
+                double speed = Math.min(KP_LINEAR * distance, MAX_LINEAR_SPEED);
+                double worldVx = speed * dx / distance;
+                double worldVy = speed * dy / distance;
+                // Rotate the world-frame velocity into the robot frame.
+                double c = Math.cos(x[2]);
+                double sn = Math.sin(x[2]);
+                vx = c * worldVx + sn * worldVy;
+                vy = -sn * worldVx + c * worldVy;
             }
-            v = direction * Math.min(KP_LINEAR * distance, MAX_LINEAR_SPEED) * Math.cos(bearingError);
-            omega = KP_ANGULAR * bearingError;
+            // Heading is controlled independently of translation.
+            omega = KP_ANGULAR * headingError;
         }
 
-        // Differential drive: each side's surface speed is v -/+ omega * track / 2.
-        double left = v - omega * TRACK_WIDTH / 2.0;
-        double right = v + omega * TRACK_WIDTH / 2.0;
+        // Mecanum inverse kinematics (rollers at 45 deg, X configuration seen from above):
+        // wheel surface speed = vx -/+ vy -/+ omega * (track + wheelbase) / 2.
+        double fl = vx - vy - MECANUM_K * omega;
+        double fr = vx + vy + MECANUM_K * omega;
+        double rl = vx + vy - MECANUM_K * omega;
+        double rr = vx - vy + MECANUM_K * omega;
 
-        // Scale both sides together so neither exceeds max speed, preserving curvature.
-        double maxSide = Math.max(Math.abs(left), Math.abs(right));
-        if (maxSide > MAX_WHEEL_SPEED) {
-            left *= MAX_WHEEL_SPEED / maxSide;
-            right *= MAX_WHEEL_SPEED / maxSide;
+        // Scale all wheels together so none exceeds max speed, preserving the motion direction.
+        double maxWheel = Math.max(Math.max(Math.abs(fl), Math.abs(fr)),
+                Math.max(Math.abs(rl), Math.abs(rr)));
+        if (maxWheel > MAX_WHEEL_SPEED) {
+            double scale = MAX_WHEEL_SPEED / maxWheel;
+            fl *= scale;
+            fr *= scale;
+            rl *= scale;
+            rr *= scale;
         }
 
-        double leftPower = left / MAX_WHEEL_SPEED;
-        double rightPower = right / MAX_WHEEL_SPEED;
-        motorCommands = new MotorCommands(leftPower, rightPower, leftPower, rightPower);
+        motorCommands = new MotorCommands(fl / MAX_WHEEL_SPEED, fr / MAX_WHEEL_SPEED,
+                rl / MAX_WHEEL_SPEED, rr / MAX_WHEEL_SPEED);
 
-        // The motion actually commanded (after saturation) drives the next prediction.
-        commandedV = (left + right) / 2.0;
-        commandedOmega = (right - left) / TRACK_WIDTH;
+        // Forward kinematics: the motion actually commanded (after saturation) drives the
+        // next prediction.
+        commandedVx = (fl + fr + rl + rr) / 4.0;
+        commandedVy = (-fl + fr + rl - rr) / 4.0;
+        commandedOmega = (-fl + fr - rl + rr) / (4.0 * MECANUM_K);
     }
 
     // ---------------------------------------------------------------------------------------
