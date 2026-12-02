@@ -189,7 +189,7 @@ public class lancersTeleopController {
         telemetry.addData("Odometry X (in)", robotX);
         telemetry.addData("Odometry Y (in)", robotY);
         telemetry.addData("Heading (deg)", robotHeading);
-        telemetry.addData("Distance to target (in)", turret.calculateDistanceToTarget(robotX, robotY, aimTargetX, aimTargetYBelowMidline, aimTargetYAboveMidline));
+        telemetry.addData("Distance to target (in)", turretSubsystem.calculateDistanceToTarget(robotX, robotY, aimTargetX, aimTargetYBelowMidline, aimTargetYAboveMidline));
         //telemetry.addData("Aim target X (in)", aim.targetX);
         //telemetry.addData("Aim target Y (in)", aim.targetY);
         //telemetry.addData("Aim distance (in)", aim.targetDistance);
