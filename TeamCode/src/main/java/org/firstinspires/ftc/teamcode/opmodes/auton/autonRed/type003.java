@@ -1,13 +1,12 @@
-package org.firstinspires.ftc.teamcode.opmodes.auton.autonBlue;
+package org.firstinspires.ftc.teamcode.opmodes.auton.autonRed;
 
-import static com.pedropathing.api.Paths.curve;
-import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
+import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
@@ -21,46 +20,56 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
-@Autonomous(name = "Blue Auton Shoot-Flower-Parking", group = "Autonomous")
-public class SFP extends LinearOpMode{
+@Autonomous(name = "Red Auton 003", group = "Autonomous")
+public class type003 extends LinearOpMode{
 //    private turret turretSubsystem = new turret();
-
-//    private static final double blueTargetX = 86.0;
-//    private static final double blueTargetYAboveMidline = 83.0;
-//    private static final double blueTargetYBelowMidline = 61.0;
 
     private Follower follower;
     private DcMotor intakeMotor;
     private DcMotor outtakeMotor;
     private DcMotor outtakeMotorTwo;
 
-    private final PoseFactory poseFactory = PoseFactory.degrees().mirrorX(70.75);
+    private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(59, 11, 270);
-    private final Pose point1 = poseFactory.of(12.5902, 42.0679, 135);
-    private final Pose point1Control1 = poseFactory.of(8.8191, 17.9723, 0);
-    private final Pose point2Start = poseFactory.of(12.5902, 42.0679, 135);
-    private final Pose point2 = poseFactory.of(13.1357, 102.323, 90);
-    private final Pose point2Control1 = poseFactory.of(26.5945, 47.1778, 0);
+    // Code
+    private final Pose start003 = poseFactory.of(58, 9, 90);
+    private final Pose path1 = poseFactory.of(10, 8, 270);
+    private final Pose path1Control1 = poseFactory.of(46, 22, 0);
+    private final Pose path1Control2 = poseFactory.of(10, 22, 0);
+    private final Pose point2Start = poseFactory.of(10, 8, 270);
+    private final Pose point2 = poseFactory.of(58, 9, 90);
+    private final Pose point2Control1 = poseFactory.of(10, 22, 0);
+    private final Pose point2Control2 = poseFactory.of(46, 22, 0);
+    private final Pose point3 = poseFactory.of(13, 95, 90);
+    private final Pose point3Control1 = poseFactory.of(27, 11, 0);
 
+    // Paths
     public Path path1() {
-        return curve(start, point1Control1, point1).linear(start, point1);
+        return Paths.curve(start003, path1Control1, path1Control2, path1).linear(start003, path1);
     }
     public Path path2() {
-        return curve(point2Start, point2Control1, point2).linear(point2Start, point2);
+        return Paths.curve(point2Start, point2Control1, point2Control2, point2).linear(point2Start, point2);
+    }
+    public Path path3() {
+        return Paths.curve(point2, point3Control1, point3).constant(point3);
     }
 
+    // Sequence
     public Command autoRoutine(){
         return sequential(
                 instant(()-> outtakeMotor.setPower(0.9)),
                 outtakeOn(),
                 waitMs(2000),
                 outtakeOff(),
-                follow(follower, path1()),
                 intakeOn(),
+                follow(follower, path1()),
                 waitMs(2000),
                 intakeOff(),
-                follow(follower, path2())
+                follow(follower, path2()),
+                outtakeOn(),
+                waitMs(2000),
+                outtakeOff(),
+                follow(follower, path3())
         );
     }
     @Override
@@ -76,7 +85,7 @@ public class SFP extends LinearOpMode{
         outtakeMotor.setPower(0);
         outtakeMotorTwo.setPower(0);
 
-        follower.setPose(start);
+        follower.setPose(start003);
         follower.update();
         waitForStart();
         schedule(autoRoutine());
@@ -124,7 +133,7 @@ public class SFP extends LinearOpMode{
         outtakeMotorTwo.setPower(0);
     }
 
-        // commands
+    // commands
     private Command intakeOn() {
         return instant(() -> intakeMotor.setPower(1.0));
     }
