@@ -91,8 +91,10 @@ public class lancersTeleopController {
         outtakeMotor.setPower(0);
         outtakeMotorTwo.setPower(0);
 
-        outtakeNectarMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_NECTAR);
-        outtakeNectarMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_NECTAR_TWO);
+        //outtakeNectarMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_NECTAR);
+        //outtakeNectarMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_NECTAR_TWO);
+        // NOT USED THIS COMP
+
         outtakeNectarMotor.setPower(0);
         outtakeNectarMotorTwo.setPower(0);
         // Initialize odometry

@@ -12,7 +12,7 @@ import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 public class outtake {
     private final DcMotor outtakeMotorTwo;
     private final DcMotor outtakeMotor;
-    private final DcMotor outtakeNectarMotorTwo;
+    //private final DcMotor outtakeNectarMotorTwo; NOT USED THIS COMP
     // Distance in inches.kl;
     // Replace these dummy values with tested values.
     private final double[] distances = {24.0, 36.0, 48.0, 60.0, 72.0};
@@ -20,7 +20,8 @@ public class outtake {
     public outtake(HardwareMap hardwareMap) {
         outtakeMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR_TWO);
         outtakeMotor = hardwareMap.get(DcMotorEx.class, lancersBotConfig.OUTTAKE_MOTOR);
-        outtakeNectarMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_NECTAR_TWO);
+        // outtakeNectarMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_NECTAR_TWO);
+        // NOT USED THIS COMP
 
 
         //outtakeServo = hardwareMap.get(Servo.class, lancersBotConfig.OUTTAKE_SERVO);
@@ -33,7 +34,8 @@ public class outtake {
 
     public void toggleOuttake(boolean outtakeOn) {
         outtakeMotorTwo.setPower(outtakeOn ? 1.0 : 0.0);
-        outtakeNectarMotorTwo.setPower(outtakeOn ? 1.0 : 0.0);
+        // outtakeNectarMotorTwo.setPower(outtakeOn ? 1.0 : 0.0);
+        // NOT USED THIS COMP
     }
 
     /*public void setServoPos(double position) {
@@ -90,6 +92,7 @@ public class outtake {
     public void stop() {
         stopShooter();
         outtakeMotorTwo.setPower(0);
-        outtakeNectarMotorTwo.setPower(0);
+        //outtakeNectarMotorTwo.setPower(0);
+        // NOT USED THIS COMP
     }
 }
