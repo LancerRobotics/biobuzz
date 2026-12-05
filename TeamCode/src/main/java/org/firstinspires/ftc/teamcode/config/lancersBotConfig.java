@@ -12,8 +12,8 @@ lancersBotConfig {
     public final static String INTAKE_MOTOR = "intakeMotor"; // EH motor port 0
     public final static String OUTTAKE_MOTOR = "outtakeMotor"; // EH motor port 1
     public final static String OUTTAKE_MOTOR_TWO = "outtakeMotorTwo"; // EH motor port 2
-    public final static String OUTTAKE_NECTAR = "outtakeNectar";
-    public final static String OUTTAKE_NECTAR_TWO = "outtakeNectarTwo";
+//    public final static String OUTTAKE_NECTAR = "outtakeNectar"; // kyles thing most likely please confirm kyle
+//    public final static String OUTTAKE_NECTAR_TWO = "outtakeNectarTwo"; // kyles thing most likely please confirm kyle
 
     // turn on 2 + nectar
 
