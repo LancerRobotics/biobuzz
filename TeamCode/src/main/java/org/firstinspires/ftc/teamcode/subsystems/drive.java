@@ -29,6 +29,7 @@ public class drive {
         RevHubOrientationOnRobot orientation = new RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.UP, RevHubOrientationOnRobot.UsbFacingDirection.LEFT);
         imu.initialize(new IMU.Parameters(orientation));
     }
+    // Not using field rel
     public void driveFieldRel(double forward, double strafe, double rotate){
         double theta = Math.atan2(forward,strafe);
         double r = Math.hypot(strafe,forward);
