@@ -95,8 +95,9 @@ public class lancersTeleopController {
         //outtakeNectarMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_NECTAR_TWO);
         // NOT USED THIS COMP
 
-        outtakeNectarMotor.setPower(0);
-        outtakeNectarMotorTwo.setPower(0);
+        //outtakeNectarMotor.setPower(0);
+        //outtakeNectarMotorTwo.setPower(0);
+
         // Initialize odometry
         odometry = hardwareMap.get(GoBildaPinpointDriver.class, lancersBotConfig.PINPOINT);
         odometry.setOffsets(0, 0, DistanceUnit.INCH);
@@ -127,7 +128,7 @@ public class lancersTeleopController {
             return;
         }
         outtakeMotor.setPower(1.0);
-        outtakeNectarMotor.setPower(1.0);
+        //outtakeNectarMotor.setPower(1.0);
 
         //odometry
         odometry.update();

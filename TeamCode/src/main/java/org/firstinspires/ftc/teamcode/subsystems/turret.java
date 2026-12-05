@@ -31,7 +31,7 @@ public class turret {
     private double errorDegrees = 0.0;
 
     public void init(HardwareMap hardwareMap) {
-        turretMotor = hardwareMap.get(DcMotorEx.class, lancersBotConfig.OUTTAKE_ROTATION_MOTOR);
+        turretMotor = hardwareMap.get(DcMotorEx.class, lancersBotConfig.OUTTAKE_MOTOR_TWO);
 
         // Preserve last year's motor direction convention.
         turretMotor.setDirection(DcMotorSimple.Direction.FORWARD);

@@ -10,7 +10,8 @@ import com.qualcomm.robotcore.hardware.IMU;
 
 public class drive {
     private DcMotor frontLeftMotor, backLeftMotor, frontRightMotor, backRightMotor;
-    private IMU imu;
+    private IMU odo;
+
     public drive() {
     }
     public drive(HardwareMap hardwareMap) {
@@ -24,16 +25,12 @@ public class drive {
         frontLeftMotor.setDirection(DcMotor.Direction.REVERSE);
         backLeftMotor.setDirection(DcMotor.Direction.REVERSE);
         backRightMotor.setDirection(DcMotor.Direction.REVERSE);
-
-        imu = hardwareMap.get(IMU.class, lancersBotConfig.IMU);
-        RevHubOrientationOnRobot orientation = new RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.UP, RevHubOrientationOnRobot.UsbFacingDirection.LEFT);
-        imu.initialize(new IMU.Parameters(orientation));
     }
     // Not using field rel
     public void driveFieldRel(double forward, double strafe, double rotate){
         double theta = Math.atan2(forward,strafe);
         double r = Math.hypot(strafe,forward);
-        theta = AngleUnit.normalizeRadians(theta-imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS));
+        theta = AngleUnit.normalizeRadians(odo.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS));
         double newForward = r * Math.sin(theta);
         double newStrafe = r * Math.cos(theta);
         driveMecanum(newForward, newStrafe, rotate);
