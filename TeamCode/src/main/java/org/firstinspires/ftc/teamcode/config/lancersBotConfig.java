@@ -13,6 +13,7 @@ lancersBotConfig {
     public final static String OUTTAKE_MOTOR = "outtakeMotor"; // EH motor port 1
     public final static String OUTTAKE_MOTOR_TWO = "outtakeMotorTwo"; // EH motor port 2
     public final static String IMU = "imu_ex"; // Expansion Hub IMU
+    // odopod offsets: 2.48x, 0.56y
 
    public final static String OUTTAKE_ROTATION_MOTOR = "outtakeRotationMotor";
 
