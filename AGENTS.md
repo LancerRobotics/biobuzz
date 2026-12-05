@@ -37,7 +37,9 @@ Java root: `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`
 - `lancersTeleopController.java`: shared TeleOp logic used by both alliance TeleOps.
 - `opmodes/teleop/`: `lancersTeleOpBlue`, `lancersTeleOpRed` and `outtakeTuner`.
 - `opmodes/auton/autonBlue/`, `opmodes/auton/autonRed/`: autonomous routines, one class
-  per starting position/strategy (e.g. `autonBlueP` = parking).
+  per starting position/strategy, named by short codes (e.g. `P` = parking, `SP` =
+  shoot-parking). The folder gives the alliance. `opmodes/auton/ukfDriveTest` is a UKF
+  bring-up test that drives to `UKF`'s default target.
 - `pedroPathing/`: `Constants.java` (follower and Pinpoint localizer config) and the
   tuning OpModes. Retuning values here changes how every auton drives.
 
@@ -80,9 +82,10 @@ On Windows, use `gradlew.bat` (or `./gradlew` from Git Bash). Test reports go to
 
 ## Conventions in this codebase
 
-- **Class names are lowercase** for team classes (`drive`, `robot`, `autonBlueP`,
-  `lancersTeleOpBlue`). Match the surrounding style when adding peers. Don't mass-rename
-  existing classes: OpMode names show on the Driver Station, and renames break Git history.
+- **Class names are lowercase** for most team classes (`drive`, `robot`,
+  `lancersTeleOpBlue`, `ukfDriveTest`). Auton routines are the exception: they use short
+  uppercase codes (`P`, `SP`, `SGSP`). Match the surrounding style when adding peers. Don't
+  mass-rename existing classes, because renames break Git history.
 - Register OpModes with `@TeleOp(name = ..., group = "TeleOp")` or
   `@Autonomous(name = ..., group = "Autonomous")`. The `name` is what drivers pick on
   the Driver Station, so keep names unique and readable.
@@ -95,7 +98,7 @@ On Windows, use `gradlew.bat` (or `./gradlew` from Git Bash). Test reports go to
 - **Alliance mirroring:** Blue autons build poses with
   `PoseFactory.degrees().mirrorX(70.75).mirrorY(70.75)`. Red/blue variants of a routine
   are separate classes, so a fix to one side usually belongs in its mirror too
-  (e.g. `autonBlueSP` ↔ `autonRedSP`).
+  (e.g. `autonBlue/SP` ↔ `autonRed/SP`).
 - **Auton → TeleOp pose handoff** uses static fields `robot.odoX`, `robot.odoY` and
   `robot.odoH` (default heading 90°). TeleOps read them in `init()`. Don't remove them
   without replacing that handoff.
@@ -105,10 +108,14 @@ On Windows, use `gradlew.bat` (or `./gradlew` from Git Bash). Test reports go to
 
 ## Known gotchas
 
-- The drivetrain is **mecanum** (`drive.driveMecanum(forward, strafe, rotate)`), but
-  `UKF`'s built-in controller assumes **differential (tank) drive** with no strafing. That
-  was the original spec. Before using `UKF` motor outputs on the real robot, decide
-  whether to keep it tank-style or extend its state and control to mecanum.
+- The drivetrain is **mecanum**. `UKF` models it: it predicts with forward, strafe and turn
+  inputs and outputs four mecanum wheel powers in its own convention (strafe + = left,
+  turn + = counter-clockwise). `drive.driveMecanum(forward, strafe, rotate)` uses
+  strafe + = right and rotate + = clockwise. Convert with
+  `MotorCommands.mecanumForward()`, `mecanumStrafe()` and `mecanumRotate()`, which already
+  match `driveMecanum`. Don't feed the raw FL/FR/RL/RR values into `driveMecanum`'s arguments.
+- `UKF.TRACK_WIDTH`, `WHEEL_BASE` and `MAX_WHEEL_SPEED` are placeholders until they're
+  measured on the finished drivetrain.
 - `drive.java` refers to the rear motors as `backLeftMotor`/`backRightMotor`, while
   `lancersBotConfig` calls them `REAR_*`. They are the same motors.
 - The turret subsystem is currently commented out of use (see Git history).

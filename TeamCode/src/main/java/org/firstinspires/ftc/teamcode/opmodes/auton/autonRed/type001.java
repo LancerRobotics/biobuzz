@@ -1,29 +1,29 @@
 package org.firstinspires.ftc.teamcode.opmodes.auton.autonRed;
 
 import com.pedropathing.api.Paths;
-import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.pedropathing.api.PoseFactory;
-import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
-import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
-import com.pedropathing.ivy.Command;
-import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
-import static com.pedropathing.ivy.commands.Commands.*;
+import static com.pedropathing.ivy.commands.Commands.instant;
+import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.pedropathing.paths.interpolator.Interpolator;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotor;
 
-@Autonomous(name = "Red Auton Shoot-Parking", group = "Autonomous")
-public class SP extends LinearOpMode {
+import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
+import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+
+@Autonomous(name = "Red Auton 001", group = "Autonomous")
+public class type001 extends LinearOpMode{
 //    private turret turretSubsystem = new turret();
-
-//    private static final double redTargetX = 58.0;
-//    private static final double redTargetYBelowMidline = 56.0;
-//    private static final double redTargetYAboveMidline = 88.0;
 
     private Follower follower;
     private DcMotor intakeMotor;
@@ -32,30 +32,25 @@ public class SP extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(59, 11, 270);
-    private final Pose point1 = poseFactory.of(11.4991, 115.1521, 0);
-    private final Pose point1Control1 = poseFactory.of(8.8191, 17.9723, 0);
+    // Code
+    private final Pose start001 = poseFactory.of(58, 9, 90);
+    private final Pose point1 = poseFactory.of(13, 95, 90);
+    private final Pose point1Control1 = poseFactory.of(27, 11, 0);
 
-
-    //paths
+    // Paths
     public Path path1() {
-        return Paths.curve(start, point1Control1, point1).linear(start, point1);
+        return Paths.curve(start001, point1Control1, point1).constant(point1);
     }
 
-    //sequence
+    // Sequence
     public Command autoRoutine(){
         return sequential(
-                instant(() -> outtakeMotor.setPower(0.9)),
-                outtakeOn(),
-                waitMs(2000),
-                outtakeOff(),
+                instant(()-> outtakeMotor.setPower(0.9)),
                 follow(follower, path1())
         );
     }
-
-    //bot running
     @Override
-    public void runOpMode(){
+    public void runOpMode() {
         Scheduler.reset();
         follower = Constants.create(hardwareMap);
 //        turretSubsystem.init(hardwareMap);
@@ -67,10 +62,11 @@ public class SP extends LinearOpMode {
         outtakeMotor.setPower(0);
         outtakeMotorTwo.setPower(0);
 
-        follower.setPose(start);
+        follower.setPose(start001);
         follower.update();
         waitForStart();
         schedule(autoRoutine());
+
 
         while (opModeIsActive()){
             follower.update();
@@ -114,7 +110,7 @@ public class SP extends LinearOpMode {
         outtakeMotorTwo.setPower(0);
     }
 
-    // commands
+        // commands
     private Command intakeOn() {
         return instant(() -> intakeMotor.setPower(1.0));
     }

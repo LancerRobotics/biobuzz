@@ -1,18 +1,19 @@
 package org.firstinspires.ftc.teamcode.opmodes.auton.autonRed;
 
+import com.pedropathing.api.Paths;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
-import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
+import com.pedropathing.paths.interpolator.Interpolator;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -20,13 +21,9 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
-@Autonomous(name = "Red Auton p-2 Shoot-Parking", group = "Autonomous")
-public class SP2 extends LinearOpMode {
+@Autonomous(name = "Red Auton 002", group = "Autonomous")
+public class type002 extends LinearOpMode{
 //    private turret turretSubsystem = new turret();
-
-//    private static final double redTargetX = 58.0;
-//    private static final double redTargetYBelowMidline = 56.0;
-//    private static final double redTargetYAboveMidline = 88.0;
 
     private Follower follower;
     private DcMotor intakeMotor;
@@ -35,35 +32,28 @@ public class SP2 extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(9, 70, 0);
-    private final Pose point1 = poseFactory.of(57.939, 119, 90);
-    private final Pose point1Control1 = poseFactory.of(26, 119, 0);
-    private final Pose point2Start = poseFactory.of(57.939, 119, 90);
-    private final Pose point2 = poseFactory.of(9, 119, 90);
+    // Code
+    private final Pose start002 = poseFactory.of(58, 9, 90);
+    private final Pose point1 = poseFactory.of(13, 95, 90);
+    private final Pose point1Control1 = poseFactory.of(27, 11, 0);
 
-    //paths
+    // Paths
     public Path path1() {
-        return Paths.curve(start, point1Control1, point1).linear(start, point1);
-    }
-    public Path path2() {
-        return Paths.line(point2Start, point2).linear(point2Start, point2);
+        return Paths.curve(start002, point1Control1, point1).constant(point1);
     }
 
-    //sequence
+    // Sequence
     public Command autoRoutine(){
         return sequential(
-                instant(() -> outtakeMotor.setPower(0.9)),
-                follow(follower, path1()),
+                instant(()-> outtakeMotor.setPower(0.9)),
                 outtakeOn(),
                 waitMs(2000),
                 outtakeOff(),
-                follow(follower, path2())
+                follow(follower, path1())
         );
     }
-
-    //bot running
     @Override
-    public void runOpMode(){
+    public void runOpMode() {
         Scheduler.reset();
         follower = Constants.create(hardwareMap);
 //        turretSubsystem.init(hardwareMap);
@@ -75,10 +65,11 @@ public class SP2 extends LinearOpMode {
         outtakeMotor.setPower(0);
         outtakeMotorTwo.setPower(0);
 
-        follower.setPose(start);
+        follower.setPose(start002);
         follower.update();
         waitForStart();
         schedule(autoRoutine());
+
 
         while (opModeIsActive()){
             follower.update();
