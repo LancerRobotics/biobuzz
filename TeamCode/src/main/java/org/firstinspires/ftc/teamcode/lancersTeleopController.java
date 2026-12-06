@@ -138,8 +138,8 @@ public class lancersTeleopController {
 
         //Only job for gamepad 1: driving
         driveSubsystem.driveMecanum(
-                -gamepad1.left_stick_x,
-                gamepad1.left_stick_y,
+                -gamepad1.left_stick_y,
+                gamepad1.left_stick_x,
                 gamepad1.right_stick_x
         );
 

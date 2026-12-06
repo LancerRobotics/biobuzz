@@ -23,8 +23,9 @@ public class drive {
         backLeftMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.REAR_LEFT_MOTOR);
         backRightMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.REAR_RIGHT_MOTOR);
         frontLeftMotor.setDirection(DcMotor.Direction.REVERSE);
+        frontRightMotor.setDirection(DcMotor.Direction.FORWARD);
         backLeftMotor.setDirection(DcMotor.Direction.REVERSE);
-        backRightMotor.setDirection(DcMotor.Direction.REVERSE);
+        backRightMotor.setDirection(DcMotor.Direction.FORWARD);
     }
     // Not using field rel
     public void driveFieldRel(double forward, double strafe, double rotate){
