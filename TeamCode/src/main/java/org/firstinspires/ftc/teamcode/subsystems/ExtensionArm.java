@@ -53,6 +53,7 @@ public class ExtensionArm {
 
     public void setTargetPercentage(int percent){
         int ticks = (int) Range.scale(percent, 0, 100, MIN_TICKS, MAX_TICKS);
+        setTargetTicks(ticks);
     }
 
 //    public void updateData(){

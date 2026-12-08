@@ -3,8 +3,10 @@ package org.firstinspires.ftc.teamcode.opmodes.auton.autonBlue;
 import com.pedropathing.api.Paths;
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.pedropathing.api.PoseFactory;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.outtake;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
@@ -27,8 +29,8 @@ public class RW extends LinearOpMode {
 
     private Follower follower;
     private DcMotor intakeMotor;
-    private DcMotor outtakeMotor;
-    private DcMotor outtakeMotorTwo;
+    private DcMotor pollenFlywheelMotor;
+    private Servo pollenBlockerServo;
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(144-56, 144-8, 90-180);
@@ -46,26 +48,27 @@ public class RW extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                instant(() -> outtakeMotor.setPower(1.0)),
+                instant(() -> pollenFlywheelMotor.setPower(1.0)),
+                waitMs(2000), // let the flywheel spin up before the first release
                 intakeOn(),
-                outtakeOn(),
+                pollenBlockerUp(),
                 waitMs(2000),
-                outtakeOff(),
+                pollenBlockerDown(),
                 follow(follower, path1()),
                 follow(follower, path2()),
-                outtakeOn(),
+                pollenBlockerUp(),
                 waitMs(2000),
-                outtakeOff(),
+                pollenBlockerDown(),
                 follow(follower, path3()),
-                outtakeOn(),
+                pollenBlockerUp(),
                 waitMs(2000),
-                outtakeOff(),
+                pollenBlockerDown(),
                 follow(follower, path4()),
-                outtakeOn(),
+                pollenBlockerUp(),
                 waitMs(2000),
-                outtakeOff(),
+                pollenBlockerDown(),
                 intakeOff(),
-                instant(() -> outtakeMotor.setPower(0)),
+                instant(() -> pollenFlywheelMotor.setPower(0)),
                 follow(follower, path5())
         );
     }
@@ -76,11 +79,14 @@ public class RW extends LinearOpMode {
         follower = Constants.create(hardwareMap);
 //        turretSubsystem.init(hardwareMap);
         intakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.INTAKE_MOTOR);
-        outtakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR);
-        outtakeMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR_TWO);
+        pollenFlywheelMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.POLLEN_MOTOR);
+        pollenBlockerServo = hardwareMap.get(Servo.class, lancersBotConfig.BLOCKER_SERVO_POLLEN);
+        // Match the TeleOp subsystem directions so auton and TeleOp spin the same way.
+        intakeMotor.setDirection(org.firstinspires.ftc.teamcode.subsystems.intake.MOTOR_DIRECTION);
+        pollenFlywheelMotor.setDirection(outtake.FLYWHEEL_DIRECTION);
         intakeMotor.setPower(0);
-        outtakeMotor.setPower(0);
-        outtakeMotorTwo.setPower(0);
+        pollenFlywheelMotor.setPower(0);
+        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
         follower.setPose(start);
         follower.update();
         waitForStart();
@@ -89,6 +95,8 @@ public class RW extends LinearOpMode {
         while (opModeIsActive()) {
             follower.update();
             Scheduler.execute();
+            org.firstinspires.ftc.teamcode.subsystems.robot.savePoseFromPath(
+                    follower.pose().x(), follower.pose().y(), follower.pose().heading());
             double robotX = follower.pose().x();
             double robotY = follower.pose().y();
             double robotHeadingDegrees = Math.toDegrees(follower.pose().heading());//chat said heading gets returned in radians but we doing posefollow degrees so will need to see this then adjust accordingly
@@ -120,8 +128,8 @@ public class RW extends LinearOpMode {
         }
 //        turretSubsystem.stop();
         intakeMotor.setPower(0);
-        outtakeMotor.setPower(0);
-        outtakeMotorTwo.setPower(0);
+        pollenFlywheelMotor.setPower(0);
+        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
     }
 
     public Path path1() {
@@ -151,15 +159,15 @@ public class RW extends LinearOpMode {
         return instant(() -> intakeMotor.setPower(0));
     }
 
-    private Command outtakeOn() {
+    private Command pollenBlockerUp() {
         return instant(() -> {
-            outtakeMotorTwo.setPower(0.9);
+            pollenBlockerServo.setPosition(outtake.BLOCKER_UP_POSITION);
         });
     }
 
-    private Command outtakeOff() {
+    private Command pollenBlockerDown() {
         return instant(() -> {
-            outtakeMotorTwo.setPower(0);
+            pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
         });
     }
 }

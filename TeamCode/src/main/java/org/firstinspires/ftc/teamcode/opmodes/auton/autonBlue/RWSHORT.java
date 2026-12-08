@@ -16,12 +16,14 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.outtake;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
 
-@Autonomous(name = "Blue auton audience wall short", group = "Autonomous")
+@Autonomous(name = "Blue auton rear wall short", group = "Autonomous")
 public class RWSHORT extends LinearOpMode {
     //private turret turretSubsystem = new turret();
     //must verify constants
@@ -31,8 +33,8 @@ public class RWSHORT extends LinearOpMode {
 
     private Follower follower;
     private DcMotor intakeMotor;
-    private DcMotor outtakeMotor;
-    private DcMotor outtakeMotorTwo;
+    private DcMotor pollenFlywheelMotor;
+    private Servo pollenBlockerServo;
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(144-56, 144-8, 90-180);
@@ -41,10 +43,11 @@ public class RWSHORT extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                instant(() -> outtakeMotor.setPower(1.0)),
-                outtakeOn(),
+                instant(() -> pollenFlywheelMotor.setPower(1.0)),
+                waitMs(2000), // let the flywheel spin up before the first release
+                pollenBlockerUp(),
                 waitMs(2000),
-                outtakeOff(),
+                pollenBlockerDown(),
                 follow(follower, path1())
         );
     }
@@ -55,11 +58,14 @@ public class RWSHORT extends LinearOpMode {
         follower = Constants.create(hardwareMap);
         //turretSubsystem.init(hardwareMap);
         intakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.INTAKE_MOTOR);
-        outtakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR);
-        outtakeMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR_TWO);
+        pollenFlywheelMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.POLLEN_MOTOR);
+        pollenBlockerServo = hardwareMap.get(Servo.class, lancersBotConfig.BLOCKER_SERVO_POLLEN);
+        // Match the TeleOp subsystem directions so auton and TeleOp spin the same way.
+        intakeMotor.setDirection(org.firstinspires.ftc.teamcode.subsystems.intake.MOTOR_DIRECTION);
+        pollenFlywheelMotor.setDirection(outtake.FLYWHEEL_DIRECTION);
         intakeMotor.setPower(0);
-        outtakeMotor.setPower(0);
-        outtakeMotorTwo.setPower(0);
+        pollenFlywheelMotor.setPower(0);
+        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
         follower.setPose(start);
         follower.update();
         waitForStart();
@@ -68,6 +74,8 @@ public class RWSHORT extends LinearOpMode {
         while (opModeIsActive()) {
             follower.update();
             Scheduler.execute();
+            org.firstinspires.ftc.teamcode.subsystems.robot.savePoseFromPath(
+                    follower.pose().x(), follower.pose().y(), follower.pose().heading());
             double robotX = follower.pose().x();
             double robotY = follower.pose().y();
             double robotHeadingDegrees = Math.toDegrees(follower.pose().heading());//chat said heading gets returned in radians but we doing posefollow degrees so will need to see this then adjust accordingly
@@ -99,12 +107,9 @@ public class RWSHORT extends LinearOpMode {
         }
         //turretSubsystem.stop();
         intakeMotor.setPower(0);
-        outtakeMotor.setPower(0);
-        outtakeMotorTwo.setPower(0);
-        robot.odoX = follower.pose().x();
-        robot.odoY = follower.pose().y();
-        robot.odoH = Math.toDegrees(follower.pose().heading());
-        robot.poseSaved = true;
+        pollenFlywheelMotor.setPower(0);
+        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
+        robot.savePoseFromPath(follower.pose().x(), follower.pose().y(), follower.pose().heading());
     }
 
     public Path path1() {
@@ -118,15 +123,15 @@ public class RWSHORT extends LinearOpMode {
         return instant(() -> intakeMotor.setPower(0));
     }
 
-    private Command outtakeOn() {
+    private Command pollenBlockerUp() {
         return instant(() -> {
-            outtakeMotorTwo.setPower(1.0);
+            pollenBlockerServo.setPosition(outtake.BLOCKER_UP_POSITION);
         });
     }
 
-    private Command outtakeOff() {
+    private Command pollenBlockerDown() {
         return instant(() -> {
-            outtakeMotorTwo.setPower(0);
+            pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
         });
     }
 }

@@ -10,38 +10,40 @@ import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
+import org.firstinspires.ftc.teamcode.subsystems.drive;
+import org.firstinspires.ftc.teamcode.subsystems.robot;
+
 public class Constants {
-    //placeholder stuff. Must update when build finishes and we can tune
-    //atleast tuning should be more accurate and faster this yr bc of autotune...
+    // TODO: validate motor directions and tune this drivetrain on the final robot.
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("frontLeftMotor");
-        c.frontRightName.set("frontRightMotor");
-        c.backLeftName.set("rearLeftMotor");
-        c.backRightName.set("rearRightMotor");
-        c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.frontLeftName.set(lancersBotConfig.FRONT_LEFT_MOTOR);
+        c.frontRightName.set(lancersBotConfig.FRONT_RIGHT_MOTOR);
+        c.backLeftName.set(lancersBotConfig.REAR_LEFT_MOTOR);
+        c.backRightName.set(lancersBotConfig.REAR_RIGHT_MOTOR);
+        c.frontLeftDirection.set(drive.FRONT_LEFT_DIRECTION);
+        c.frontRightDirection.set(drive.FRONT_RIGHT_DIRECTION);
+        c.backLeftDirection.set(drive.REAR_LEFT_DIRECTION);
+        c.backRightDirection.set(drive.REAR_RIGHT_DIRECTION);
     });
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
-        c.name.set("odo");
+        c.name.set(lancersBotConfig.PINPOINT);
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(6.965131384181226);
-        c.yPodOffset.set(2.955430999515564);
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
-        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        // Pedro's X/Y pod fields configure the Pinpoint's forward/strafe encoder channels.
+        c.xPodOffset.set(robot.PINPOINT_X_OFFSET_IN);
+        c.yPodOffset.set(robot.PINPOINT_Y_OFFSET_IN);
+        c.xPodDirection.set(robot.PINPOINT_X_DIRECTION);
+        c.yPodDirection.set(robot.PINPOINT_Y_DIRECTION);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
     });
 
     public static ForesightConfig foresightConfig =
             new ForesightConfig(c -> {
-                // PLACEHOLDER tuning values
+                // TODO: tune these Foresight controller gains on the actual drivetrain.
                 c.forwardTranslational.set(
                         Controller.proportional(0.3));
                 c.strafeTranslational.set(
@@ -64,7 +66,7 @@ public class Constants {
                 c.quadraticBrakeCoefficients.set(
                         Matrix.diag(0.001, 0.001));
 
-                // PLACEHOLDERS must tune
+                // TODO: measure achievable velocities and natural deceleration on the robot.
                 c.maxAchievableForwardVelocity.set(40.0);
                 c.maxAchievableStrafeVelocity.set(30.0);
                 c.naturalForwardDeceleration.set(40.0);

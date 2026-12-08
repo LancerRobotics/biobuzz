@@ -17,9 +17,11 @@ import com.pedropathing.paths.interpolator.Interpolator;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.outtake;
 
 @Autonomous(name = "Red Auton 002", group = "Autonomous")
 public class type002 extends LinearOpMode{
@@ -27,8 +29,8 @@ public class type002 extends LinearOpMode{
 
     private Follower follower;
     private DcMotor intakeMotor;
-    private DcMotor outtakeMotor;
-    private DcMotor outtakeMotorTwo;
+    private DcMotor pollenFlywheelMotor;
+    private Servo pollenBlockerServo;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
@@ -45,10 +47,10 @@ public class type002 extends LinearOpMode{
     // Sequence
     public Command autoRoutine(){
         return sequential(
-                instant(()-> outtakeMotor.setPower(0.9)),
-                outtakeOn(),
+                instant(()-> pollenFlywheelMotor.setPower(0.9)),
+                pollenBlockerUp(),
                 waitMs(2000),
-                outtakeOff(),
+                pollenBlockerDown(),
                 follow(follower, path1())
         );
     }
@@ -59,11 +61,11 @@ public class type002 extends LinearOpMode{
 //        turretSubsystem.init(hardwareMap);
 
         intakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.INTAKE_MOTOR);
-        outtakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR);
-        outtakeMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR_TWO);
+        pollenFlywheelMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.POLLEN_MOTOR);
+        pollenBlockerServo = hardwareMap.get(Servo.class, lancersBotConfig.BLOCKER_SERVO_POLLEN);
         intakeMotor.setPower(0);
-        outtakeMotor.setPower(0);
-        outtakeMotorTwo.setPower(0);
+        pollenFlywheelMotor.setPower(0);
+        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
 
         follower.setPose(start002);
         follower.update();
@@ -74,6 +76,8 @@ public class type002 extends LinearOpMode{
         while (opModeIsActive()){
             follower.update();
             Scheduler.execute();
+            org.firstinspires.ftc.teamcode.subsystems.robot.savePoseFromPath(
+                    follower.pose().x(), follower.pose().y(), follower.pose().heading());
             // you could replace follower.pose().x() with these if wanted
             // double robotX = follower.pose().x();
             // double robotY = follower.pose().y();
@@ -109,8 +113,8 @@ public class type002 extends LinearOpMode{
         }
 //        turretSubsystem.stop();
         intakeMotor.setPower(0);
-        outtakeMotor.setPower(0);
-        outtakeMotorTwo.setPower(0);
+        pollenFlywheelMotor.setPower(0);
+        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
     }
 
     // commands
@@ -120,15 +124,14 @@ public class type002 extends LinearOpMode{
     private Command intakeOff() {
         return instant(() -> intakeMotor.setPower(0));
     }
-    private Command outtakeOn() {
+    private Command pollenBlockerUp() {
         return instant(() -> {
-            outtakeMotorTwo.setPower(0.9);
+            pollenBlockerServo.setPosition(outtake.BLOCKER_UP_POSITION);
         });
     }
-    private Command outtakeOff() {
+    private Command pollenBlockerDown() {
         return instant(() -> {
-            outtakeMotorTwo.setPower(0);
+            pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
         });
     }
 }
-
