@@ -1,0 +1,128 @@
+package org.firstinspires.ftc.teamcode.opmodes.auton.autonRed;
+
+import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.commands.Commands.instant;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+
+import com.pedropathing.api.Paths;
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotor;
+
+import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
+import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+
+@Autonomous(name = "Red Auton TEMP", group = "")
+public class Template extends LinearOpMode{
+//    private turret turretSubsystem = new turret();
+
+    private Follower follower;
+    private DcMotor intakeMotor;
+    private DcMotor outtakeMotor;
+    private DcMotor outtakeMotorTwo;
+
+    private final PoseFactory poseFactory = PoseFactory.degrees();
+
+    // Code
+    private final Pose tEMP = poseFactory.of(58, 9, 90);
+    private final Pose path1 = poseFactory.of(56, 36, 180);
+
+    // Paths
+    public Path path1() {
+        return Paths.line(tEMP, path1).linear(tEMP, path1);
+    }
+
+    // Sequence
+    public Command autoRoutine(){
+        return sequential(
+                instant(()-> outtakeMotor.setPower(0.9)),
+                follow(follower, path1())
+        );
+    }
+    @Override
+    public void runOpMode() {
+        Scheduler.reset();
+        follower = Constants.create(hardwareMap);
+//        turretSubsystem.init(hardwareMap);
+
+        intakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.INTAKE_MOTOR);
+        outtakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR);
+        outtakeMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR_TWO);
+        intakeMotor.setPower(0);
+        outtakeMotor.setPower(0);
+        outtakeMotorTwo.setPower(0);
+
+        follower.setPose(tEMP);
+        follower.update();
+        waitForStart();
+        schedule(autoRoutine());
+
+
+        while (opModeIsActive()){
+            follower.update();
+            Scheduler.execute();
+            // you could replace follower.pose().x() with these if wanted
+            // double robotX = follower.pose().x();
+            // double robotY = follower.pose().y();
+            double robotHeadingDegrees = Math.toDegrees(follower.pose().heading());
+
+            // turret aiming
+//            turret.AimSolution aim =
+//                    turretSubsystem.calculateAim(
+//                            follower.pose().x(), // replace if wanted
+//                            follower.pose().y(), // replace if wanted
+//                            robotHeadingDegrees,
+//                            redTargetX,
+//                            redTargetYBelowMidline,
+//                            redTargetYAboveMidline
+//                    );
+//            turretSubsystem.update(aim.targetAngle);
+
+            telemetry.addData("x", follower.pose().x()); // replace if wanted
+            telemetry.addData("y", follower.pose().y()); // replace if wanted
+            telemetry.addData("heading", robotHeadingDegrees);
+//            telemetry.addData("Turret target angle", aim.targetAngle);
+//            telemetry.addData("Turret current angle", turretSubsystem.getCurrentTurretDegrees());
+//            telemetry.addData("Turret error", turretSubsystem.getErrorDegrees());
+//            telemetry.addData("Distance to target", aim.targetDistance);
+
+
+            if(follower.currentPath() != null){
+                telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
+                telemetry.addData("Path number", follower.pathIndex());
+            }
+
+            telemetry.update();
+        }
+//        turretSubsystem.stop();
+        intakeMotor.setPower(0);
+        outtakeMotor.setPower(0);
+        outtakeMotorTwo.setPower(0);
+    }
+
+    // commands
+    private Command intakeOn() {
+        return instant(() -> intakeMotor.setPower(1.0));
+    }
+    private Command intakeOff() {
+        return instant(() -> intakeMotor.setPower(0));
+    }
+    private Command outtakeOn() {
+        return instant(() -> {
+            outtakeMotorTwo.setPower(0.9);
+        });
+    }
+    private Command outtakeOff() {
+        return instant(() -> {
+            outtakeMotorTwo.setPower(0);
+        });
+    }
+}
+
