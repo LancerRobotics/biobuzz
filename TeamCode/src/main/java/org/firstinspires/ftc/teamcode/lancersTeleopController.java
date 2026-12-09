@@ -7,6 +7,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.subsystems.outtake;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
 import org.firstinspires.ftc.teamcode.subsystems.vision;
+// import org.firstinspires.ftc.teamcode.subsystems.drive;
 
 /** Small TeleOp coordinator: read controls, then delegate mechanism behavior to subsystems. */
 public class lancersTeleopController {
@@ -34,6 +35,7 @@ public class lancersTeleopController {
     private final double startY;
     private final double startHeading;
 
+//    private drive robotMovement; // Controller input -> drive class
     private robot robotSubsystem;
     private vision camera;
     private Telemetry telemetry;
@@ -47,6 +49,7 @@ public class lancersTeleopController {
     private boolean intakeRampFoldedDown;
     private boolean initialized;
 
+    // Set starting cordinates/heading
     public lancersTeleopController(
             outtake.AimTarget aimTarget,
             vision.GoalTag goalTag,
@@ -61,9 +64,10 @@ public class lancersTeleopController {
         this.startHeading = startHeading;
     }
 
+    // Setting up the odopods
     public void init(HardwareMap hardwareMap, Telemetry telemetry) {
         this.telemetry = telemetry;
-        robotSubsystem = new robot(hardwareMap, telemetry, true, false, false);
+        robotSubsystem = new robot(hardwareMap, telemetry, true, false, false); // Craeting a robot object
         robotSubsystem.setStartingPose(startX, startY, startHeading);
         robotSubsystem.initializeMonteCarloLocalization(startX, startY, startHeading);
         robotSubsystem.outtake.initializeFieldSide(startY);
@@ -86,29 +90,30 @@ public class lancersTeleopController {
             robotSubsystem.intake.setIntakePower(0.8);
         }
     }
-
+    // Gamepad input -> drive and robot system
     public void loop(Gamepad gamepad1, Gamepad gamepad2) {
         if (!initialized) {
             return;
         }
 
         robotSubsystem.update();
-        camera.update();
-        robotSubsystem.updateLocalization(
-                camera.hasFreshLocalizationObservation(),
-                goalTag.x,
-                goalTag.y,
-                camera.getLocalizationBearingDeg(),
-                camera.getLocalizationRangeIn());
+//        camera.update();
+//        robotSubsystem.updateLocalization(
+//               camera.hasFreshLocalizationObservation(),
+//               goalTag.x,
+//               goalTag.y
+//               camera.getLocalizationBearingDeg(),
+//               camera.getLocalizationRangeIn());
         double localizedX = robotSubsystem.getLocalizedX();
         double localizedY = robotSubsystem.getLocalizedY();
         double localizedHeading = robotSubsystem.getLocalizedHeading();
-        camera.updateAimCorrection(localizedX, localizedY, localizedHeading);
+//        camera.updateAimCorrection(localizedX, localizedY, localizedHeading);
 
         robotSubsystem.drive.driveMecanum(
                 -gamepad1.left_stick_y,
                 gamepad1.left_stick_x,
-                gamepad1.right_stick_x);
+                gamepad1.right_stick_x
+        );
 
         if (gamepad2.b && !previousRampToggle) {
             intakeRampFoldedDown = !intakeRampFoldedDown;

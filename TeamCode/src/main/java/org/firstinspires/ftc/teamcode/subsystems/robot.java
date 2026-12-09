@@ -78,6 +78,7 @@ public class robot {
         odo.update();
     }
 
+    // MonteCarlo
     public void initializeMonteCarloLocalization(
             double startX,
             double startY,
@@ -111,6 +112,7 @@ public class robot {
         return localizedPose;
     }
 
+    // Get Raw Odometry Data from odopod
     public double getLocalizedX() {
         return localizedPose == null ? getRawRobotX() : localizedPose.x;
     }
@@ -123,6 +125,7 @@ public class robot {
         return localizedPose == null ? getRawHeading() : localizedPose.headingDeg;
     }
 
+    // Set the start coridinates/heading by creating a new POSE2D object (xy top down map from ftc imports)
     public void setStartingPose(double x, double y, double headingDegrees) {
         try {
             Thread.sleep(300);
@@ -136,8 +139,28 @@ public class robot {
                 AngleUnit.DEGREES,
                 headingDegrees));
     }
+    // lancerTeleopController (odopod hardware) -> robot object -> drive (motor hardware)
+    public void driveMecanum(double forward, double strafe, double rotate) {
+        drive.driveMecanum(forward, strafe, rotate);
+    }
+
+    // lancerTeleopController (set number) -> robot object -> intake object
+    public void setIntakePower(double power) {
+        intake.setIntakePower(power);
+    }
+
+    // lancerTeleopController (command to) -> robot object -> intake object
+    public void foldIntakeRampDown() {
+        intake.foldDown();
+    }
+
+    // lancerTeleopController (command to) -> robot object -> intake object
+    public void foldIntakeRampUp() {
+        intake.foldUp();
+    }
 
     /** Fused MCL pose when localization is initialized; otherwise raw Pinpoint position. */
+    // THIS IS FOR MONTECARLO CODE
     public double getRobotX() {
         return getLocalizedX();
     }
@@ -153,21 +176,23 @@ public class robot {
     /** Raw Pinpoint pose, before particle-filter fusion. */
     public double getRawRobotX() {
         return odo.getPosX(DistanceUnit.INCH);
-    }
+    } // returning RAW current X-Value
 
     public double getRawRobotY() {
         return odo.getPosY(DistanceUnit.INCH);
-    }
+    } // returning RAW current Y-Value
 
     public double getRawHeading() {
         return odo.getHeading(AngleUnit.DEGREES);
-    }
+    } // returning RAW current Heading
 
+    // Stops all system objects
     public void stop() {
         drive.stop();
         intake.stop();
         outtake.stop();
     }
+
 
     public void addTelemetry() {
         telemetry.addLine("----------------");
