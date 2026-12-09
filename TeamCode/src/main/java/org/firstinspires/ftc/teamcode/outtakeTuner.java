@@ -4,7 +4,6 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 import org.firstinspires.ftc.teamcode.subsystems.outtake;
@@ -12,32 +11,22 @@ import org.firstinspires.ftc.teamcode.subsystems.outtake;
 @TeleOp(name = "flywheelPIDFTuner", group = "tests")
 public class outtakeTuner extends OpMode {
 
-    private DcMotorEx pollenMotor;
-    private DcMotorEx nectarMotor;
-    private DcMotorEx selectedMotor;
-
-    private double pollenP = outtake.POLLEN_FLYWHEEL_P;
-    private double pollenF = outtake.POLLEN_FLYWHEEL_F;
-    private double nectarP = outtake.NECTAR_FLYWHEEL_P;
-    private double nectarF = outtake.NECTAR_FLYWHEEL_F;
+    private DcMotorEx flywheelMotor;
     private double targetVelocity = 1260.0;
     private double maxVelocity;
-    private double p;
-    private double f;
+    private double p = outtake.FLYWHEEL_P;
+    private double f = outtake.FLYWHEEL_F;
 
     private final double[] stepSizes = {10.0, 1.0, 0.1, 0.01, 0.001, 0.0001};
     private int stepIndex = 1;
-    private boolean tuningPollen = true;
-    private boolean previousSelect;
 
     @Override
     public void init() {
-        pollenMotor = hardwareMap.get(DcMotorEx.class, lancersBotConfig.POLLEN_MOTOR);
-        nectarMotor = hardwareMap.get(DcMotorEx.class, lancersBotConfig.NECTAR_MOTOR);
-        configureMotor(pollenMotor);
-        configureMotor(nectarMotor);
-        selectMotor(true);
-        telemetry.addLine("Init complete. X switches between pollen and nectar.");
+        flywheelMotor = hardwareMap.get(DcMotorEx.class, lancersBotConfig.FLYWHEEL_MOTOR);
+        configureMotor(flywheelMotor);
+        maxVelocity = flywheelMotor.getMotorType().getMaxRPM()
+                * flywheelMotor.getMotorType().getTicksPerRev() / 60.0;
+        telemetry.addLine("Init complete. Tuning the single flywheel.");
     }
 
     private void configureMotor(DcMotorEx motor) {
@@ -47,31 +36,8 @@ public class outtakeTuner extends OpMode {
         motor.setPower(0.0);
     }
 
-    private void selectMotor(boolean pollen) {
-        tuningPollen = pollen;
-        selectedMotor = pollen ? pollenMotor : nectarMotor;
-        p = pollen ? pollenP : nectarP;
-        f = pollen ? pollenF : nectarF;
-        maxVelocity = selectedMotor.getMotorType().getMaxRPM()
-                * selectedMotor.getMotorType().getTicksPerRev() / 60.0;
-    }
-
     @Override
     public void loop() {
-        if (gamepad1.x && !previousSelect) {
-            selectedMotor.setPower(0.0);
-            if (tuningPollen) {
-                pollenP = p;
-                pollenF = f;
-                selectMotor(false);
-            } else {
-                nectarP = p;
-                nectarF = f;
-                selectMotor(true);
-            }
-        }
-        previousSelect = gamepad1.x;
-
         if (gamepad1.yWasPressed()) {
             targetVelocity = targetVelocity == 1260.0 ? 1080.0 : 1260.0;
         }
@@ -94,34 +60,25 @@ public class outtakeTuner extends OpMode {
             p -= stepSizes[stepIndex];
         }
 
-        if (tuningPollen) {
-            pollenP = p;
-            pollenF = f;
-        } else {
-            nectarP = p;
-            nectarF = f;
-        }
-
-        selectedMotor.setPIDFCoefficients(
+        flywheelMotor.setPIDFCoefficients(
                 DcMotor.RunMode.RUN_USING_ENCODER,
                 new PIDFCoefficients(p, 0.0, 0.0, f));
-        selectedMotor.setVelocity(targetVelocity);
+        flywheelMotor.setVelocity(targetVelocity);
 
-        telemetry.addData("Selected flywheel", tuningPollen ? "Pollen" : "Nectar");
+        telemetry.addData("Flywheel", "Single shooter");
         telemetry.addData("Target velocity (ticks/s)", "%.2f", targetVelocity);
         telemetry.addData("Configured max velocity", "%.2f", maxVelocity);
-        telemetry.addData("Current velocity", "%.2f", selectedMotor.getVelocity());
-        telemetry.addData("Error", "%.2f", targetVelocity - selectedMotor.getVelocity());
+        telemetry.addData("Current velocity", "%.2f", flywheelMotor.getVelocity());
+        telemetry.addData("Error", "%.2f", targetVelocity - flywheelMotor.getVelocity());
         telemetry.addData("Tuning P", "%.4f (D-Pad U/D)", p);
         telemetry.addData("Tuning F", "%.4f (D-Pad L/R)", f);
         telemetry.addData("Step size", "%.4f (B button)", stepSizes[stepIndex]);
-        telemetry.addLine("Y toggles 1080/1260; A selects max velocity; X selects motor.");
+        telemetry.addLine("Y toggles 1080/1260; A selects max velocity.");
         telemetry.update();
     }
 
     @Override
     public void stop() {
-        pollenMotor.setPower(0.0);
-        nectarMotor.setPower(0.0);
+        flywheelMotor.setPower(0.0);
     }
 }

@@ -11,8 +11,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 
 /**
- * Shared double-turret shooter: one central rotation motor aims both turrets together,
- * while pollen and nectar have independent flywheels, blocker servos, and hood servos.
+ * Single-turret shooter with one flywheel, one hood, and a feeder wheel.
  *
  * Turret: aims with odometry (field pose -> bearing to goal -> turret angle), plus an optional
  * vision correction from {@link vision}. Angles are degrees, CCW positive, 0 = straight ahead.
@@ -21,19 +20,16 @@ import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
  *
  * Flywheel: closed-loop velocity control using the motor's encoder and velocity PIDF
  * (RUN_USING_ENCODER + setVelocity, in encoder ticks/second). The target velocity comes from
- * an interpolated distance table; the two flywheels have independent PIDF settings.
+ * an interpolated distance table.
  *
- * Blockers: positional servos release pollen then nectar after the shared turret and flywheels
- * are ready. The intake belt moves game pieces past the blockers.
+ * The feeder runs only after the turret is aimed and the flywheel reaches target velocity.
  */
 public class outtake {
 
     private enum ShotState {
         IDLE,
-        WAITING_FOR_POLLEN,
-        RELEASING_POLLEN,
-        WAITING_FOR_NECTAR,
-        RELEASING_NECTAR
+        WAITING_FOR_READY,
+        FEEDING
     }
 
     // TODO: measure the turret pivot relative to the Pinpoint origin and update these offsets.
@@ -41,26 +37,24 @@ public class outtake {
     private static final double TURRET_PIVOT_LEFT_IN = 0.0;
     private static final double TURRET_TRIM_STEP_DEG = 1.0;
     // TODO: retune encoder PIDF for each installed flywheel and battery voltage.
-    public static final double POLLEN_FLYWHEEL_P = 59.6;
-    public static final double POLLEN_FLYWHEEL_F = 19.8;
-    public static final double NECTAR_FLYWHEEL_P = 50.04;
-    public static final double NECTAR_FLYWHEEL_F = 20.84;
+    public static final double FLYWHEEL_P = 59.6;
+    public static final double FLYWHEEL_F = 19.8;
     private static final double HOOD_MIN_POSITION = 0.0;
     private static final double HOOD_MAX_POSITION = 1.0;
     private static final double HOOD_DEFAULT_POSITION = 0.5;
     private static final double HOOD_ADJUST_STEP = 0.02;
-    // TODO: tune blocker release timing and readiness timeout with the actual game pieces/robot.
+    // TODO: tune feeder timing and readiness timeout with the actual game pieces/robot.
     private static final double SHOOT_READY_TIMEOUT_S = 1.5;
-    private static final double POLLEN_RELEASE_TIME_S = 0.8;
-    private static final double NECTAR_RELEASE_TIME_S = 0.8;
-
-    // TODO: adjust these servo positions to match the installed pollen/nectar blockers.
-    public static final double BLOCKER_DOWN_POSITION = 0.0;
-    public static final double BLOCKER_UP_POSITION = 1.0;
+    private static final double FEED_TIME_S = 0.8;
+    // TODO: tune feeder power and direction with the installed wheel and game pieces.
+    public static final double FEEDER_POWER = 0.8;
 
     // Shared with the autons and tuner so every OpMode spins the flywheels the same way.
     public static final DcMotorSimple.Direction FLYWHEEL_DIRECTION =
             DcMotorSimple.Direction.REVERSE;
+    // TODO: verify feeder direction so it pushes pieces toward the flywheel.
+    public static final DcMotorSimple.Direction FEEDER_DIRECTION =
+            DcMotorSimple.Direction.FORWARD;
 
     // ------------------------------------------------------------------------------------
     // Field geometry
@@ -118,14 +112,10 @@ public class outtake {
     // Configuration / hardware
     // ------------------------------------------------------------------------------------
     private DcMotorEx turretMotor;
-    private DcMotorEx pollenFlywheelMotor;
-    private DcMotorEx nectarFlywheelMotor;
-    private Servo pollenBlockerServo;
-    private Servo nectarBlockerServo;
-    private Servo pollenHoodServo;
-    private Servo nectarHoodServo;
-    private double pollenHoodPosition = HOOD_DEFAULT_POSITION;
-    private double nectarHoodPosition = HOOD_DEFAULT_POSITION;
+    private DcMotorEx flywheelMotor;
+    private DcMotor feederMotor;
+    private Servo hoodServo;
+    private double hoodPosition = HOOD_DEFAULT_POSITION;
 
     // ------------------------------------------------------------------------------------
     // State
@@ -139,14 +129,13 @@ public class outtake {
     private boolean hasPreviousTurretTarget = false;
     private boolean aboveMidline;
 
-    private boolean flywheelsEnabled = true;
-    private double targetPollenVelocity = 0.0;
-    private double targetNectarVelocity = 0.0;
+    private boolean flywheelEnabled = true;
+    private double targetFlywheelVelocity = 0.0;
     private ShotState shotState = ShotState.IDLE;
     private long shotStateStartedNanos;
     private String shotStatus = "IDLE";
 
-    /** Maps and initializes the shared turret, shooter flywheels, blockers, and hood servos. */
+    /** Maps and initializes the turret, single flywheel, feeder wheel, and hood servo. */
     public void init(HardwareMap hardwareMap) {
         // Turret
         turretMotor = hardwareMap.get(
@@ -159,31 +148,16 @@ public class outtake {
         turretMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         turretMotor.setPower(0.0);
 
-        pollenFlywheelMotor = initFlywheel(
-                hardwareMap,
-                lancersBotConfig.POLLEN_MOTOR,
-                POLLEN_FLYWHEEL_P,
-                POLLEN_FLYWHEEL_F);
-        nectarFlywheelMotor = initFlywheel(
-                hardwareMap,
-                lancersBotConfig.NECTAR_MOTOR,
-                NECTAR_FLYWHEEL_P,
-                NECTAR_FLYWHEEL_F);
+        flywheelMotor = initFlywheel(
+                hardwareMap, lancersBotConfig.FLYWHEEL_MOTOR, FLYWHEEL_P, FLYWHEEL_F);
+        feederMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.FEEDER_MOTOR);
+        feederMotor.setDirection(FEEDER_DIRECTION);
+        feederMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        feederMotor.setPower(0.0);
 
-        pollenBlockerServo = hardwareMap.get(
-                Servo.class, lancersBotConfig.BLOCKER_SERVO_POLLEN);
-        nectarBlockerServo = hardwareMap.get(
-                Servo.class, lancersBotConfig.BLOCKER_SERVO_NECTAR);
-        setPollenBlockerDown();
-        setNectarBlockerDown();
-
-        pollenHoodServo = hardwareMap.get(
-                Servo.class, lancersBotConfig.POLLEN_OUTTAKE_SERVO);
-        nectarHoodServo = hardwareMap.get(
-                Servo.class, lancersBotConfig.NECTAR_OUTTAKE_SERVO);
-        // TODO: tune independent hood defaults and servo endpoints with the installed hoods.
-        setPollenHoodPosition(HOOD_DEFAULT_POSITION);
-        setNectarHoodPosition(HOOD_DEFAULT_POSITION);
+        hoodServo = hardwareMap.get(Servo.class, lancersBotConfig.HOOD_SERVO);
+        // TODO: tune hood default and servo endpoints with the installed hood.
+        setHoodPosition(HOOD_DEFAULT_POSITION);
     }
 
     private DcMotorEx initFlywheel(
@@ -204,7 +178,7 @@ public class outtake {
     // ====================================================================================
 
     /**
-     * Computes one shared turret aim from the robot pose and sets both flywheel velocities.
+     * Computes turret aim from the robot pose and sets the single flywheel velocity.
      *
      * @param visionCorrectionDeg extra degrees from {@link vision#getAimCorrectionDeg()}
      *                            (0 for odometry-only aiming)
@@ -223,7 +197,7 @@ public class outtake {
         AimSolution aim = calculateAim(
                 robotX, robotY, robotHeadingDeg, target, visionCorrectionDeg);
         updateTurret(aim.targetAngle);
-        updateFlywheels(aim.targetDistance);
+        updateFlywheel(aim.targetDistance);
         return aim;
     }
 
@@ -291,20 +265,11 @@ public class outtake {
 
     private void stopForInvalidAim() {
         stopTurret();
-        if (pollenFlywheelMotor != null) {
-            pollenFlywheelMotor.setPower(0.0);
+        if (flywheelMotor != null) {
+            flywheelMotor.setPower(0.0);
         }
-        if (nectarFlywheelMotor != null) {
-            nectarFlywheelMotor.setPower(0.0);
-        }
-        if (pollenBlockerServo != null) {
-            setPollenBlockerDown();
-        }
-        if (nectarBlockerServo != null) {
-            setNectarBlockerDown();
-        }
-        targetPollenVelocity = 0.0;
-        targetNectarVelocity = 0.0;
+        stopFeeder();
+        targetFlywheelVelocity = 0.0;
         errorDegrees = Double.POSITIVE_INFINITY;
         desiredTurretRateDegPerSec = 0.0;
         lastUpdateNanos = 0L;
@@ -408,24 +373,20 @@ public class outtake {
         return best;
     }
 
-    private void updateFlywheels(double distance) {
+    private void updateFlywheel(double distance) {
         if (Double.isNaN(distance) || Double.isInfinite(distance) || distance < 0) {
-            targetPollenVelocity = 0.0;
-            targetNectarVelocity = 0.0;
+            targetFlywheelVelocity = 0.0;
         } else {
-            targetPollenVelocity = getFlywheelVelocityForDistance(distance);
-            targetNectarVelocity = getFlywheelVelocityForDistance(distance);
+            targetFlywheelVelocity = getFlywheelVelocityForDistance(distance);
         }
 
-        if (flywheelsEnabled && targetPollenVelocity > 0) {
-            pollenFlywheelMotor.setVelocity(targetPollenVelocity);
-        } else {
-            pollenFlywheelMotor.setPower(0.0);
+        if (flywheelMotor == null) {
+            return;
         }
-        if (flywheelsEnabled && targetNectarVelocity > 0) {
-            nectarFlywheelMotor.setVelocity(targetNectarVelocity);
+        if (flywheelEnabled && targetFlywheelVelocity > 0) {
+            flywheelMotor.setVelocity(targetFlywheelVelocity);
         } else {
-            nectarFlywheelMotor.setPower(0.0);
+            flywheelMotor.setPower(0.0);
         }
     }
 
@@ -458,11 +419,10 @@ public class outtake {
         if (shotState != ShotState.IDLE) {
             return;
         }
-        shotState = ShotState.WAITING_FOR_POLLEN;
+        shotState = ShotState.WAITING_FOR_READY;
         shotStateStartedNanos = System.nanoTime();
-        shotStatus = "WAITING FOR POLLEN";
-        setPollenBlockerDown();
-        setNectarBlockerDown();
+        shotStatus = "WAITING FOR READY";
+        stopFeeder();
     }
 
     public void updateShootSequence() {
@@ -470,32 +430,17 @@ public class outtake {
         double elapsed = (now - shotStateStartedNanos) / 1e9;
 
         switch (shotState) {
-            case WAITING_FOR_POLLEN:
-                if (isPollenReadyToFire()) {
-                    setPollenBlockerUp();
-                    transitionShot(ShotState.RELEASING_POLLEN, now, "RELEASING POLLEN");
+            case WAITING_FOR_READY:
+                if (isReadyToFire()) {
+                    feederMotor.setPower(FEEDER_POWER);
+                    transitionShot(ShotState.FEEDING, now, "FEEDING");
                 } else if (elapsed >= SHOOT_READY_TIMEOUT_S) {
-                    abortShootSequence("POLLEN NOT READY");
+                    abortShootSequence("SHOOTER NOT READY");
                 }
                 break;
-            case RELEASING_POLLEN:
-                if (elapsed >= POLLEN_RELEASE_TIME_S) {
-                    setPollenBlockerDown();
-                    transitionShot(
-                            ShotState.WAITING_FOR_NECTAR, now, "WAITING FOR NECTAR");
-                }
-                break;
-            case WAITING_FOR_NECTAR:
-                if (isNectarReadyToFire()) {
-                    setNectarBlockerUp();
-                    transitionShot(ShotState.RELEASING_NECTAR, now, "RELEASING NECTAR");
-                } else if (elapsed >= SHOOT_READY_TIMEOUT_S) {
-                    abortShootSequence("NECTAR NOT READY");
-                }
-                break;
-            case RELEASING_NECTAR:
-                if (elapsed >= NECTAR_RELEASE_TIME_S) {
-                    setNectarBlockerDown();
+            case FEEDING:
+                if (elapsed >= FEED_TIME_S) {
+                    stopFeeder();
                     transitionShot(ShotState.IDLE, now, "COMPLETE");
                 }
                 break;
@@ -512,8 +457,7 @@ public class outtake {
     }
 
     private void abortShootSequence(String reason) {
-        setPollenBlockerDown();
-        setNectarBlockerDown();
+        stopFeeder();
         shotState = ShotState.IDLE;
         shotStatus = "ABORTED: " + reason;
     }
@@ -526,87 +470,37 @@ public class outtake {
         return shotState != ShotState.IDLE;
     }
 
-    public void setPollenBlockerUp() {
-        if (pollenBlockerServo != null) {
-            pollenBlockerServo.setPosition(BLOCKER_UP_POSITION);
+    public void setHoodPosition(double position) {
+        hoodPosition = Math.max(HOOD_MIN_POSITION, Math.min(HOOD_MAX_POSITION, position));
+        if (hoodServo != null) {
+            hoodServo.setPosition(hoodPosition);
         }
     }
 
-    public void setPollenBlockerDown() {
-        if (pollenBlockerServo != null) {
-            pollenBlockerServo.setPosition(BLOCKER_DOWN_POSITION);
-        }
-    }
-
-    public void setNectarBlockerUp() {
-        if (nectarBlockerServo != null) {
-            nectarBlockerServo.setPosition(BLOCKER_UP_POSITION);
-        }
-    }
-
-    public void setNectarBlockerDown() {
-        if (nectarBlockerServo != null) {
-            nectarBlockerServo.setPosition(BLOCKER_DOWN_POSITION);
-        }
-    }
-
-    public void setPollenHoodPosition(double position) {
-        pollenHoodPosition = Math.max(HOOD_MIN_POSITION,
-                Math.min(HOOD_MAX_POSITION, position));
-        if (pollenHoodServo != null) {
-            pollenHoodServo.setPosition(pollenHoodPosition);
-        }
-    }
-
-    public void setNectarHoodPosition(double position) {
-        nectarHoodPosition = Math.max(HOOD_MIN_POSITION,
-                Math.min(HOOD_MAX_POSITION, position));
-        if (nectarHoodServo != null) {
-            nectarHoodServo.setPosition(nectarHoodPosition);
-        }
-    }
-
-    public void adjustPollenHood(double amount) {
-        setPollenHoodPosition(pollenHoodPosition + amount);
-    }
-
-    public void adjustNectarHood(double amount) {
-        setNectarHoodPosition(nectarHoodPosition + amount);
-    }
-
-    public void adjustBothHoods(boolean increase) {
+    public void adjustHood(boolean increase) {
         double delta = increase ? HOOD_ADJUST_STEP : -HOOD_ADJUST_STEP;
-        adjustPollenHood(delta);
-        adjustNectarHood(delta);
+        setHoodPosition(hoodPosition + delta);
     }
 
     public void trimTurret(boolean clockwise) {
         changeTurretOffset(clockwise ? TURRET_TRIM_STEP_DEG : -TURRET_TRIM_STEP_DEG);
     }
 
-    public double getPollenHoodPosition() {
-        return pollenHoodPosition;
-    }
-
-    public double getNectarHoodPosition() {
-        return nectarHoodPosition;
+    public double getHoodPosition() {
+        return hoodPosition;
     }
 
     /** Spin the flywheel up (true) or let it coast down (false). */
     public void setFlywheelEnabled(boolean enabled) {
-        flywheelsEnabled = enabled;
+        flywheelEnabled = enabled;
     }
 
-    public boolean isPollenFlywheelAtSpeed() {
-        return isFlywheelAtSpeed(pollenFlywheelMotor, targetPollenVelocity);
-    }
-
-    public boolean isNectarFlywheelAtSpeed() {
-        return isFlywheelAtSpeed(nectarFlywheelMotor, targetNectarVelocity);
+    public boolean isFlywheelAtSpeed() {
+        return isFlywheelAtSpeed(flywheelMotor, targetFlywheelVelocity);
     }
 
     private boolean isFlywheelAtSpeed(DcMotorEx motor, double targetVelocity) {
-        if (!flywheelsEnabled || targetVelocity <= 0) {
+        if (!flywheelEnabled || motor == null || targetVelocity <= 0) {
             return false;
         }
         double tolerance = Math.max(FLYWHEEL_TOLERANCE_MIN_TPS,
@@ -620,12 +514,8 @@ public class outtake {
                 <= AIM_RATE_ERROR_TOLERANCE_DEG_PER_SEC;
     }
 
-    public boolean isPollenReadyToFire() {
-        return isTurretAimed() && isPollenFlywheelAtSpeed();
-    }
-
-    public boolean isNectarReadyToFire() {
-        return isTurretAimed() && isNectarFlywheelAtSpeed();
+    public boolean isReadyToFire() {
+        return isTurretAimed() && isFlywheelAtSpeed();
     }
 
     // ====================================================================================
@@ -655,12 +545,8 @@ public class outtake {
         return desiredTurretRateDegPerSec;
     }
 
-    public double getPollenFlywheelVelocityNow() {
-        return pollenFlywheelMotor == null ? 0.0 : pollenFlywheelMotor.getVelocity();
-    }
-
-    public double getNectarFlywheelVelocityNow() {
-        return nectarFlywheelMotor == null ? 0.0 : nectarFlywheelMotor.getVelocity();
+    public double getFlywheelVelocityNow() {
+        return flywheelMotor == null ? 0.0 : flywheelMotor.getVelocity();
     }
 
     /*
@@ -677,14 +563,12 @@ public class outtake {
                 desiredTurretDegrees, getCurrentTurretDegrees(), errorDegrees);
         telemetry.addData("Turret target rate (deg/s)", "%.1f", desiredTurretRateDegPerSec);
         telemetry.addData("Turret current rate (deg/s)", "%.1f", getCurrentTurretRateDegPerSec());
-        telemetry.addData("Pollen velocity target/now (tps)", "%.0f / %.0f",
-                targetPollenVelocity, getPollenFlywheelVelocityNow());
-        telemetry.addData("Nectar velocity target/now (tps)", "%.0f / %.0f",
-                targetNectarVelocity, getNectarFlywheelVelocityNow());
-        telemetry.addData("Turret aimed / flywheels ready", isTurretAimed() + " / "
-                + isPollenFlywheelAtSpeed() + " / " + isNectarFlywheelAtSpeed());
-        telemetry.addData("Pollen / nectar hood position", "%.2f / %.2f",
-                pollenHoodPosition, nectarHoodPosition);
+        telemetry.addData("Flywheel velocity target/now (tps)", "%.0f / %.0f",
+                targetFlywheelVelocity, getFlywheelVelocityNow());
+        telemetry.addData("Turret aimed / flywheel ready", isTurretAimed()
+                + " / " + isFlywheelAtSpeed());
+        telemetry.addData("Hood position", "%.2f", hoodPosition);
+        telemetry.addData("Feeder power", feederMotor == null ? 0.0 : feederMotor.getPower());
     }
 
     // ====================================================================================
@@ -697,20 +581,18 @@ public class outtake {
         }
     }
 
-    /** Stop everything (shared turret, both flywheels and both blockers). */
+    /** Stop the turret, flywheel, and feeder. */
     public void stop() {
         stopTurret();
-        if (pollenFlywheelMotor != null) {
-            pollenFlywheelMotor.setPower(0.0);
+        if (flywheelMotor != null) {
+            flywheelMotor.setPower(0.0);
         }
-        if (nectarFlywheelMotor != null) {
-            nectarFlywheelMotor.setPower(0.0);
-        }
-        if (pollenBlockerServo != null) {
-            setPollenBlockerDown();
-        }
-        if (nectarBlockerServo != null) {
-            setNectarBlockerDown();
+        stopFeeder();
+    }
+
+    private void stopFeeder() {
+        if (feederMotor != null) {
+            feederMotor.setPower(0.0);
         }
     }
 

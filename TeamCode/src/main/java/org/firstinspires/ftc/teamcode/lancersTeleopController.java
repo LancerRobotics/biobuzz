@@ -22,9 +22,9 @@ public class lancersTeleopController {
      *   Intake runs forward throughout TeleOp; X: reverse intake while held
      *   B: toggle intake ramp down / up
      *   D-pad left / right: trim turret aim
-     *   D-pad up / down: adjust both hoods
+     *   D-pad up / down: adjust hood
      *   Back: reset Limelight aim correction
-     *   Right bumper: start pollen-then-nectar shooting sequence
+     *   Right bumper: feed one game piece when turret/flywheel are ready
      *   A/Y, left stick, right stick, triggers, Start, and stick buttons: unused
      */
 
@@ -83,7 +83,7 @@ public class lancersTeleopController {
             camera.start();
         }
         if (robotSubsystem != null) {
-            robotSubsystem.setIntakePower(0.8);
+            robotSubsystem.intake.setIntakePower(0.8);
         }
     }
 
@@ -105,7 +105,7 @@ public class lancersTeleopController {
         double localizedHeading = robotSubsystem.getLocalizedHeading();
         camera.updateAimCorrection(localizedX, localizedY, localizedHeading);
 
-        robotSubsystem.driveMecanum(
+        robotSubsystem.drive.driveMecanum(
                 -gamepad1.left_stick_y,
                 gamepad1.left_stick_x,
                 gamepad1.right_stick_x);
@@ -113,9 +113,9 @@ public class lancersTeleopController {
         if (gamepad2.b && !previousRampToggle) {
             intakeRampFoldedDown = !intakeRampFoldedDown;
             if (intakeRampFoldedDown) {
-                robotSubsystem.foldIntakeRampDown();
+                robotSubsystem.intake.foldDown();
             } else {
-                robotSubsystem.foldIntakeRampUp();
+                robotSubsystem.intake.foldUp();
             }
         }
         previousRampToggle = gamepad2.b;
@@ -130,10 +130,10 @@ public class lancersTeleopController {
         previousTrimRight = gamepad2.dpad_right;
 
         if (gamepad2.dpad_up && !previousHoodUp) {
-            robotSubsystem.outtake.adjustBothHoods(true);
+            robotSubsystem.outtake.adjustHood(true);
         }
         if (gamepad2.dpad_down && !previousHoodDown) {
-            robotSubsystem.outtake.adjustBothHoods(false);
+            robotSubsystem.outtake.adjustHood(false);
         }
         previousHoodUp = gamepad2.dpad_up;
         previousHoodDown = gamepad2.dpad_down;
@@ -154,7 +154,7 @@ public class lancersTeleopController {
         }
         previousShoot = gamepad2.right_bumper;
         robotSubsystem.outtake.updateShootSequence();
-        robotSubsystem.setIntakePower(gamepad2.x ? -0.8 : 0.8);
+        robotSubsystem.intake.setIntakePower(gamepad2.x ? -0.8 : 0.8);
 
         telemetry.addData("Intake direction", gamepad2.x ? "REVERSE" : "FORWARD");
         telemetry.addData("Shot sequence", robotSubsystem.outtake.getShotStatus());

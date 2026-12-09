@@ -16,7 +16,6 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
@@ -28,8 +27,8 @@ public class type002 extends LinearOpMode{
 
     private Follower follower;
     private DcMotor intakeMotor;
-    private DcMotor pollenFlywheelMotor;
-    private Servo pollenBlockerServo;
+    private DcMotor flywheelMotor;
+    private DcMotor feederMotor;
 
     private final PoseFactory poseFactory = PoseFactory.degrees().mirrorX(70.75);
 
@@ -46,10 +45,10 @@ public class type002 extends LinearOpMode{
     // Sequence
     public Command autoRoutine(){
         return sequential(
-                instant(()-> pollenFlywheelMotor.setPower(0.9)),
-                pollenBlockerUp(),
+                instant(()-> flywheelMotor.setPower(0.9)),
+                feederOn(),
                 waitMs(2000),
-                pollenBlockerDown(),
+                feederOff(),
                 follow(follower, path1())
         );
     }
@@ -60,11 +59,12 @@ public class type002 extends LinearOpMode{
 //        turretSubsystem.init(hardwareMap);
 
         intakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.INTAKE_MOTOR);
-        pollenFlywheelMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.POLLEN_MOTOR);
-        pollenBlockerServo = hardwareMap.get(Servo.class, lancersBotConfig.BLOCKER_SERVO_POLLEN);
+        flywheelMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.FLYWHEEL_MOTOR);
+        feederMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.FEEDER_MOTOR);
+        feederMotor.setDirection(outtake.FEEDER_DIRECTION);
         intakeMotor.setPower(0);
-        pollenFlywheelMotor.setPower(0);
-        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
+        flywheelMotor.setPower(0);
+        feederMotor.setPower(0.0);
 
         follower.setPose(start002);
         follower.update();
@@ -112,8 +112,8 @@ public class type002 extends LinearOpMode{
         }
 //        turretSubsystem.stop();
         intakeMotor.setPower(0);
-        pollenFlywheelMotor.setPower(0);
-        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
+        flywheelMotor.setPower(0);
+        feederMotor.setPower(0.0);
     }
 
     // commands
@@ -123,14 +123,14 @@ public class type002 extends LinearOpMode{
     private Command intakeOff() {
         return instant(() -> intakeMotor.setPower(0));
     }
-    private Command pollenBlockerUp() {
+    private Command feederOn() {
         return instant(() -> {
-            pollenBlockerServo.setPosition(outtake.BLOCKER_UP_POSITION);
+            feederMotor.setPower(outtake.FEEDER_POWER);
         });
     }
-    private Command pollenBlockerDown() {
+    private Command feederOff() {
         return instant(() -> {
-            pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
+            feederMotor.setPower(0.0);
         });
     }
 }

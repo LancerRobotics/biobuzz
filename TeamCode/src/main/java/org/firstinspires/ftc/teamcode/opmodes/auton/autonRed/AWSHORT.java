@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.opmodes.auton.autonRed;
 import com.pedropathing.api.Paths;
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.Servo;
 import com.pedropathing.api.PoseFactory;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.outtake;
@@ -29,8 +28,8 @@ public class AWSHORT extends LinearOpMode {
 
     private Follower follower;
     private DcMotor intakeMotor;
-    private DcMotor pollenFlywheelMotor;
-    private Servo pollenBlockerServo;
+    private DcMotor flywheelMotor;
+    private DcMotor feederMotor;
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(56, 8, 90);
@@ -39,10 +38,10 @@ public class AWSHORT extends LinearOpMode {
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                instant(() -> pollenFlywheelMotor.setPower(1.0)),
-                pollenBlockerUp(),
+                instant(() -> flywheelMotor.setPower(1.0)),
+                feederOn(),
                 waitMs(2000),
-                pollenBlockerDown(),
+                feederOff(),
                 follow(follower, path1())
         );
     }
@@ -53,11 +52,12 @@ public class AWSHORT extends LinearOpMode {
         follower = Constants.create(hardwareMap);
 //        turretSubsystem.init(hardwareMap);
         intakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.INTAKE_MOTOR);
-        pollenFlywheelMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.POLLEN_MOTOR);
-        pollenBlockerServo = hardwareMap.get(Servo.class, lancersBotConfig.BLOCKER_SERVO_POLLEN);
+        flywheelMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.FLYWHEEL_MOTOR);
+        feederMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.FEEDER_MOTOR);
+        feederMotor.setDirection(outtake.FEEDER_DIRECTION);
         intakeMotor.setPower(0);
-        pollenFlywheelMotor.setPower(0);
-        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
+        flywheelMotor.setPower(0);
+        feederMotor.setPower(0.0);
         follower.setPose(start);
         follower.update();
         waitForStart();
@@ -99,8 +99,8 @@ public class AWSHORT extends LinearOpMode {
         }
 //        turretSubsystem.stop();
         intakeMotor.setPower(0);
-        pollenFlywheelMotor.setPower(0);
-        pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
+        flywheelMotor.setPower(0);
+        feederMotor.setPower(0.0);
     }
 
     public Path path1() {
@@ -114,15 +114,15 @@ public class AWSHORT extends LinearOpMode {
         return instant(() -> intakeMotor.setPower(0));
     }
 
-    private Command pollenBlockerUp() {
+    private Command feederOn() {
         return instant(() -> {
-            pollenBlockerServo.setPosition(outtake.BLOCKER_UP_POSITION);
+            feederMotor.setPower(outtake.FEEDER_POWER);
         });
     }
 
-    private Command pollenBlockerDown() {
+    private Command feederOff() {
         return instant(() -> {
-            pollenBlockerServo.setPosition(outtake.BLOCKER_DOWN_POSITION);
+            feederMotor.setPower(0.0);
         });
     }
 }

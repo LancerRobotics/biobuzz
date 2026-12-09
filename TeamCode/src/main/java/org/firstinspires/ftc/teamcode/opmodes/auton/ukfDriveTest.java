@@ -39,7 +39,7 @@ public class ukfDriveTest extends LinearOpMode {
                 // Convert UKF wheel powers to driveMecanum inputs so drive motor directions
                 // and the team's strafe/rotation conventions remain centralized in drive.
                 UKF.MotorCommands commands = ukf.getMotorCommands();
-                bot.driveMecanum(
+                bot.drive.driveMecanum(
                         commands.mecanumForward(),
                         commands.mecanumStrafe(),
                         commands.mecanumRotate());

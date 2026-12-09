@@ -137,22 +137,6 @@ public class robot {
                 headingDegrees));
     }
 
-    public void driveMecanum(double forward, double strafe, double rotate) {
-        drive.driveMecanum(forward, strafe, rotate);
-    }
-
-    public void setIntakePower(double power) {
-        intake.setIntakePower(power);
-    }
-
-    public void foldIntakeRampDown() {
-        intake.foldDown();
-    }
-
-    public void foldIntakeRampUp() {
-        intake.foldUp();
-    }
-
     /** Fused MCL pose when localization is initialized; otherwise raw Pinpoint position. */
     public double getRobotX() {
         return getLocalizedX();

@@ -18,6 +18,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 
 import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.outtake;
 
 @Autonomous(name = "Red Auton TEMP", group = "")
 public class Template extends LinearOpMode{
@@ -25,8 +26,8 @@ public class Template extends LinearOpMode{
 
     private Follower follower;
     private DcMotor intakeMotor;
-    private DcMotor outtakeMotor;
-    private DcMotor outtakeMotorTwo;
+    private DcMotor flywheelMotor;
+    private DcMotor feederMotor;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
@@ -42,7 +43,7 @@ public class Template extends LinearOpMode{
     // Sequence
     public Command autoRoutine(){
         return sequential(
-                instant(()-> outtakeMotor.setPower(0.9)),
+                instant(()-> flywheelMotor.setPower(0.9)),
                 follow(follower, path1())
         );
     }
@@ -53,11 +54,13 @@ public class Template extends LinearOpMode{
 //        turretSubsystem.init(hardwareMap);
 
         intakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.INTAKE_MOTOR);
-        outtakeMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR);
-        outtakeMotorTwo = hardwareMap.get(DcMotor.class, lancersBotConfig.OUTTAKE_MOTOR_TWO);
+        flywheelMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.FLYWHEEL_MOTOR);
+        feederMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.FEEDER_MOTOR);
+        flywheelMotor.setDirection(outtake.FLYWHEEL_DIRECTION);
+        feederMotor.setDirection(outtake.FEEDER_DIRECTION);
         intakeMotor.setPower(0);
-        outtakeMotor.setPower(0);
-        outtakeMotorTwo.setPower(0);
+        flywheelMotor.setPower(0);
+        feederMotor.setPower(0);
 
         follower.setPose(tEMP);
         follower.update();
@@ -103,8 +106,8 @@ public class Template extends LinearOpMode{
         }
 //        turretSubsystem.stop();
         intakeMotor.setPower(0);
-        outtakeMotor.setPower(0);
-        outtakeMotorTwo.setPower(0);
+        flywheelMotor.setPower(0);
+        feederMotor.setPower(0);
     }
 
     // commands
@@ -114,15 +117,10 @@ public class Template extends LinearOpMode{
     private Command intakeOff() {
         return instant(() -> intakeMotor.setPower(0));
     }
-    private Command outtakeOn() {
-        return instant(() -> {
-            outtakeMotorTwo.setPower(0.9);
-        });
+    private Command feederOn() {
+        return instant(() -> feederMotor.setPower(outtake.FEEDER_POWER));
     }
-    private Command outtakeOff() {
-        return instant(() -> {
-            outtakeMotorTwo.setPower(0);
-        });
+    private Command feederOff() {
+        return instant(() -> feederMotor.setPower(0));
     }
 }
-
