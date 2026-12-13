@@ -47,10 +47,9 @@ Target Includes Values:
   - Method: .getNumOfTags();
 
 ### How to use values:
-- bearingAngle - use angle to know how much to rotate turret to correct heading
-- distance - can be used to calculate how far to shoot
-- z - can be used to calculate how far to shoot
-- y - can be used to calculate how high to shoot
+- bearingAngle - use angle to know how much to rotate turret to correct heading (like PID)
+- distance - Can be used to compare to pre-rotation turret (distance should be lower after rotation)
+- z, y - can be used to calculate how far to shoot through kinematics
 
 
 ### Measurements Required:
@@ -68,6 +67,8 @@ Currently:
 - Bot should only use turret when all 4 April tags are visible
 - Vision.java does not contain any motor commands for rotating
 - 3D distance uses the x value meaning it needs to be re-calculated when the x-difference is ~0
+- Add limits to the turret rotation, because of cables it cannot rotate 360 degrees
+- When validINFO is false make turret rotate to an angle/lock it in place
 
 ---
 
