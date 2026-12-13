@@ -14,7 +14,7 @@ import org.firstinspires.ftc.teamcode.config.lancersBotConfig;
  * Single-turret shooter with one flywheel, one hood, and a feeder wheel.
  *
  * Turret: aims with odometry (field pose -> bearing to goal -> turret angle), plus an optional
- * vision correction from {@link vision}. Angles are degrees, CCW positive, 0 = straight ahead.
+ * vision correction from {@link visionOld}. Angles are degrees, CCW positive, 0 = straight ahead.
  * The controller tracks the changing aim angle using encoder velocity and selects the nearest
  * equivalent target inside the turret's soft limits.
  *
@@ -180,7 +180,7 @@ public class outtake {
     /**
      * Computes turret aim from the robot pose and sets the single flywheel velocity.
      *
-     * @param visionCorrectionDeg extra degrees from {@link vision#getAimCorrectionDeg()}
+     * @param visionCorrectionDeg extra degrees from {@link visionOld#getAimCorrectionDeg()}
      *                            (0 for odometry-only aiming)
      */
     public AimSolution updateAim(

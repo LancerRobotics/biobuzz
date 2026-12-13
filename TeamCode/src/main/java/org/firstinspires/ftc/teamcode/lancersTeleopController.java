@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.subsystems.outtake;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
-import org.firstinspires.ftc.teamcode.subsystems.vision;
+import org.firstinspires.ftc.teamcode.subsystems.visionOld;
 // import org.firstinspires.ftc.teamcode.subsystems.drive;
 
 /** Small TeleOp coordinator: read controls, then delegate mechanism behavior to subsystems. */
@@ -30,14 +30,14 @@ public class lancersTeleopController {
      */
 
     private final outtake.AimTarget aimTarget;
-    private final vision.GoalTag goalTag;
+    private final visionOld.GoalTag goalTag;
     private final double startX;
     private final double startY;
     private final double startHeading;
 
 //    private drive robotMovement; // Controller input -> drive class
     private robot robotSubsystem;
-    private vision camera;
+    private visionOld camera;
     private Telemetry telemetry;
     private boolean previousShoot;
     private boolean previousTrimLeft;
@@ -52,7 +52,7 @@ public class lancersTeleopController {
     // Set starting cordinates/heading
     public lancersTeleopController(
             outtake.AimTarget aimTarget,
-            vision.GoalTag goalTag,
+            visionOld.GoalTag goalTag,
             double startX,
             double startY,
             double startHeading
@@ -71,7 +71,7 @@ public class lancersTeleopController {
         robotSubsystem.setStartingPose(startX, startY, startHeading);
         robotSubsystem.initializeMonteCarloLocalization(startX, startY, startHeading);
         robotSubsystem.outtake.initializeFieldSide(startY);
-        camera = new vision();
+        camera = new visionOld();
         camera.init(hardwareMap, goalTag);
         initialized = true;
 

@@ -28,7 +28,7 @@ import java.util.List;
  * subsystem). It degrades gracefully: if the Limelight is missing or unplugged the robot
  * keeps running on odometry alone.
  */
-public class vision {
+public class visionOld {
 
     // TODO: verify the configured Limelight pipeline index on the robot.
     private static final int APRILTAG_PIPELINE = 0;
