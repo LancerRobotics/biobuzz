@@ -10,7 +10,8 @@ public final class lancersBotConfig {
 
     public static final String INTAKE_MOTOR = "intakeMotor";
     public static final String INTAKE_RAMP = "intakeRamp";
-    public static final String FLYWHEEL_MOTOR = "pollenMotor";public static final String FEEDER_MOTOR = "feederMotor";
+    public static final String FLYWHEEL_MOTOR = "pollenMotor";
+    public static final String FEEDER_MOTOR = "feederMotor";
     public static final String TURRET_ROTATION_MOTOR = "turretRotationMotor";
     public static final String HOOD_SERVO = "pollenOuttakeServo";
     public static final String LIMELIGHT = "limelight";
