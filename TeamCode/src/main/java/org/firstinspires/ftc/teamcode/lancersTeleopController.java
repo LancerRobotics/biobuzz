@@ -107,13 +107,22 @@ public class lancersTeleopController {
         double localizedX = robotSubsystem.getLocalizedX();
         double localizedY = robotSubsystem.getLocalizedY();
         double localizedHeading = robotSubsystem.getLocalizedHeading();
+        // Use the live Pinpoint IMU heading for drive correction. MCL is currently not
+        // updated in this loop, so its heading estimate can otherwise remain stale.
+        double rawImuHeading = robotSubsystem.getRawHeading();
 //        camera.updateAimCorrection(localizedX, localizedY, localizedHeading);
 
-        robotSubsystem.drive.driveMecanum(
+        robotSubsystem.drive.driveMecanumWithHeading(
                 -gamepad1.left_stick_y,
                 gamepad1.left_stick_x,
-                gamepad1.right_stick_x
+                gamepad1.right_stick_x,
+                rawImuHeading
         );
+        telemetry.addData("Drive heading hold", robotSubsystem.drive.isHeadingHoldActive());
+        telemetry.addData("Drive heading error (deg)", "%.2f",
+                robotSubsystem.drive.getHeadingHoldErrorDegrees());
+        telemetry.addData("Drive heading correction", "%.3f",
+                robotSubsystem.drive.getHeadingHoldCorrection());
 
         if (gamepad2.b && !previousRampToggle) {
             intakeRampFoldedDown = !intakeRampFoldedDown;

@@ -18,7 +18,11 @@ import org.firstinspires.ftc.teamcode.subsystems.drive;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
 
 public class Constants {
-    // TODO: validate motor directions and tune this drivetrain on the final robot.
+    // TODO: After confirming wheel directions in drive.java, run Pedro's Mecanum Tuner
+    // on blocks and copy its measured directions here only through drive's shared constants.
+    // Then run the forward, strafe, and turn distance tests on a measured tile/grid. Correct
+    // Pinpoint direction/offset first; only after odometry is trustworthy, run the Pedro
+    // forward/strafe/heading tuning procedures and enter their measured results below.
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
         c.frontLeftName.set(lancersBotConfig.FRONT_LEFT_MOTOR);
         c.frontRightName.set(lancersBotConfig.FRONT_RIGHT_MOTOR);
@@ -43,7 +47,11 @@ public class Constants {
 
     public static ForesightConfig foresightConfig =
             new ForesightConfig(c -> {
-                // TODO: tune these Foresight controller gains on the actual drivetrain.
+                // TODO: Tune these only after the mecanum motor signs and Pinpoint calibration
+                // pass independent tests. For each axis, run the same path at low speed first,
+                // record final position error and overshoot, then adjust proportional gain in
+                // small increments. Tune heading separately using a measured rotation target.
+                // Do not claim <5 mm accuracy until repeated start/end measurements demonstrate it.
                 c.forwardTranslational.set(
                         Controller.proportional(0.3));
                 c.strafeTranslational.set(
@@ -66,7 +74,10 @@ public class Constants {
                 c.quadraticBrakeCoefficients.set(
                         Matrix.diag(0.001, 0.001));
 
-                // TODO: measure achievable velocities and natural deceleration on the robot.
+                // TODO: Measure forward and strafe max speed and coast-down deceleration with
+                // the competition battery and robot mass, in the same units Pedro expects.
+                // Repeat each measurement three times, average the stable runs, and replace
+                // these placeholders. Re-run path tuning after changing these feedforward inputs.
                 c.maxAchievableForwardVelocity.set(40.0);
                 c.maxAchievableStrafeVelocity.set(30.0);
                 c.naturalForwardDeceleration.set(40.0);
