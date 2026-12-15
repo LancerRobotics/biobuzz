@@ -4,7 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.lancersTeleopController;
 import org.firstinspires.ftc.teamcode.subsystems.outtake;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
-import org.firstinspires.ftc.teamcode.subsystems.vision;
+import org.firstinspires.ftc.teamcode.subsystems.visionOld;
 
 @TeleOp(name = "Lancers TeleOp Blue", group = "TeleOp")
 public class lancersTeleOpBlue extends OpMode {
@@ -12,8 +12,8 @@ public class lancersTeleOpBlue extends OpMode {
     private static final outtake.AimTarget GOAL =
             new outtake.AimTarget(84.0, 61.0, 83.0);
     // TODO: verify Limelight tag IDs and this scoring-cluster center on the final field setup.
-    private static final vision.GoalTag GOAL_TAG =
-            new vision.GoalTag("BLUE SCORING", 42, 45, 84.0, 72.0);
+    private static final visionOld.GoalTag GOAL_TAG =
+            new visionOld.GoalTag("BLUE SCORING", 42, 45, 84.0, 72.0);
 
     private lancersTeleopController controller;
 
