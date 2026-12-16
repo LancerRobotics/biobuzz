@@ -35,9 +35,10 @@ public class Vision {
         private final double bearingAngle; // horizontal angle from camera to target
         private final boolean validINFO; // check whether information is valid/can be used
         private final int numOfTags; // Number of April Tags currently available: for telemetry
+        private final double cameraPitch; // angle of the limelight starting from 90 degrees
 
         // Setting up all information
-        public Target(double x, double y, double z, double distance, double angle, int tagNum){
+        public Target(double x, double y, double z, double distance, double angle, int tagNum, double pitch){
             this.validINFO = true;
             this.x = x;
             this.y = y;
@@ -45,6 +46,7 @@ public class Vision {
             this.distance = distance;
             this.bearingAngle = angle;
             this.numOfTags = tagNum;
+            this.cameraPitch = pitch;
         }
 
         // Empty Constructor for "null" cases
@@ -56,16 +58,17 @@ public class Vision {
             this.distance = 0;
             this.bearingAngle = 0;
             this.numOfTags = tagNum;
+            this.cameraPitch = 0;
         }
 
         // Getter methods
-        public boolean isValid(){
+        public boolean isValid() {
             return validINFO;
         }
-        public double getDistance(){
+        public double getDistance() {
             return distance;
         }
-        public double getY(){
+        public double getY() {
             return y;
         }
         public double getX() {
@@ -77,8 +80,11 @@ public class Vision {
         public double getBearingAngle() {
             return bearingAngle;
         }
-        public int getNumOfTags(){
+        public int getNumOfTags() {
             return numOfTags;
+        }
+        public double getCameraPitch() {
+            return cameraPitch;
         }
     }
 
@@ -107,10 +113,14 @@ public class Vision {
     // Different aprilTag ids on each team
     // public final boolean redMode = true;
     // Offsets - in meters
-    double offsetX = 0; // Pos is right
-    double offsetY = 0; // Pos is upward
-    double offsetZ = 0; // Pos is forward
-    double distanceToGoalY = 0; // Height difference between april tags and hive
+    private final double offsetX = 0; // Pos is right
+    private final double offsetY = 0; // Pos is upward
+    private final double offsetZ = 0; // Pos is forward
+    private final double distanceToGoalY = 0; // Height difference between april tags and hive
+    /** Camera pitch above turret's horizontal plane.
+     * Positive = pointing upward.
+     * Negative = pointing downward. **/
+    private final double cameraPitchDegrees = 30;
 
     // Start the Limelight
     public void start() {
@@ -160,8 +170,9 @@ public class Vision {
             // Adding its coordinates to the total to find the average
             Position position = tagPose.getPosition();
             totalX += position.x;
-            totalY += position.y;
-            totalZ += position.z;
+            // buzzy taught - all hail buzzy
+            totalY += (position.y) * Math.cos(Math.toRadians(cameraPitchDegrees)) - (position.z) * Math.sin(Math.toRadians(cameraPitchDegrees));
+            totalZ += (position.y) * Math.sin(Math.toRadians(cameraPitchDegrees)) + (position.z) * Math.cos(Math.toRadians(cameraPitchDegrees));
             idCounter++;
 
         }
@@ -175,8 +186,8 @@ public class Vision {
         // Find Averaged position values
         double averageX = totalX / idCounter + offsetX;
         // negative because normal y Pos value is downward
-        double averageY = (totalY / idCounter) - offsetY - distanceToGoalY;
-        double averageZ = totalZ / idCounter + offsetZ;
+        double averageY = totalY / idCounter - offsetY - distanceToGoalY;
+        double averageZ = totalZ / idCounter - offsetZ;
 
         // Find Averaged distance
         double distanceToTag = find3DDistance(
@@ -194,7 +205,8 @@ public class Vision {
                 averageZ,
                 distanceToTag,
                 bearingAngle,
-                idCounter
+                idCounter,
+                cameraPitchDegrees
         );
 
     }
@@ -219,6 +231,7 @@ public class Vision {
             if(target.isValid()) {
                 telemetry.addData("Distance to Hive: ", "%.4f", target.getDistance());
                 telemetry.addData("Bearing angle to Hive: ", "%.2f°", target.getBearingAngle());
+                telemetry.addData("Vertical angle of limelight: ", "%.2f°", target.getCameraPitch());
                 telemetry.addData("TargetX (m): ", "%.4f", target.getX());
                 telemetry.addData("TargetY (m): ", "%.4f", target.getY());
                 telemetry.addData("TargetZ (m): ", "%.4f", target.getZ());

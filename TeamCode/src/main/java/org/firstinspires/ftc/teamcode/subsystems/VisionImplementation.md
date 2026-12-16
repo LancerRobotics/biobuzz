@@ -46,6 +46,9 @@ Target Includes Values:
 - numOfTags - number of usable April tags detected on limelight
   - Method: .getNumOfTags();
 
+- verticalAngle - offset to see what angle the limelight is placed at
+  - Method: .getCameraPitch();
+
 ### How to use values:
 - bearingAngle - use angle to know how much to rotate turret to correct heading (like PID)
 - distance - Can be used to compare to pre-rotation turret (distance should be lower after rotation)
@@ -60,10 +63,9 @@ You need to obtain offset measurements, these will be plugged into the Vision cl
 - offsetZ - forward distance from limelight to center of turret
 - distanceToGoalY - height from April tags to Hive Center
 
-### Important things to note:
+### Important things to note when using:
 
 Currently:
-- No way to calculate if limelight is angled/not 90 degrees
 - Bot should only use turret when all 4 April tags are visible
 - Vision.java does not contain any motor commands for rotating
 - 3D distance uses the x value meaning it needs to be re-calculated when the x-difference is ~0
