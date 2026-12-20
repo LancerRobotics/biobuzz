@@ -169,11 +169,13 @@ public class Vision {
 
             // Adding its coordinates to the total to find the average
             Position position = tagPose.getPosition();
-            totalX += position.x;
-            // buzzy taught - all hail buzzy
-            totalY += (position.y) * Math.cos(Math.toRadians(cameraPitchDegrees)) - (position.z) * Math.sin(Math.toRadians(cameraPitchDegrees));
-            totalZ += (position.y) * Math.sin(Math.toRadians(cameraPitchDegrees)) + (position.z) * Math.cos(Math.toRadians(cameraPitchDegrees));
-            idCounter++;
+//            totalX += position.x;
+//            totalY += (position.y) * Math.cos(Math.toRadians(cameraPitchDegrees)) - (position.z) * Math.sin(Math.toRadians(cameraPitchDegrees));
+//            totalZ += (position.y) * Math.sin(Math.toRadians(cameraPitchDegrees)) + (position.z) * Math.cos(Math.toRadians(cameraPitchDegrees));
+//            idCounter++;
+            totalX += -position.y;
+            totalY += position.x * Math.cos(Math.toRadians(cameraPitchDegrees)) - position.z * Math.sin(Math.toRadians(cameraPitchDegrees));
+            totalZ += position.x * Math.sin(Math.toRadians(cameraPitchDegrees)) + position.z * Math.cos(Math.toRadians(cameraPitchDegrees));
 
         }
 
