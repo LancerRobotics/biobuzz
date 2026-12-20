@@ -113,11 +113,11 @@ public class Vision {
     // Different aprilTag ids on each team
     // public final boolean redMode = true;
     // Offsets - in meters
-    private final double offsetX = 0; // Pos is right
-    private final double offsetY = 0; // Pos is upward
-    private final double offsetZ = 0; // Pos is forward
+    private final double offsetX = 0; // Pos is right, Neg is left
+    private final double offsetY = 0; // Pos is upward, Neg is downward
+    private final double offsetZ = 0; // Pos is forward, Neg is backward
     private final double distanceToGoalY = 0; // Height difference between april tags and hive
-    /** Camera pitch above turret's horizontal plane.
+    /** Camera pitch above turret's horizontal plane (start measuring from flat).
      * Positive = pointing upward.
      * Negative = pointing downward. **/
     private final double cameraPitchDegrees = 30;
@@ -173,10 +173,11 @@ public class Vision {
 //            totalY += (position.y) * Math.cos(Math.toRadians(cameraPitchDegrees)) - (position.z) * Math.sin(Math.toRadians(cameraPitchDegrees));
 //            totalZ += (position.y) * Math.sin(Math.toRadians(cameraPitchDegrees)) + (position.z) * Math.cos(Math.toRadians(cameraPitchDegrees));
 //            idCounter++;
+            // rotated 90 degrees;
             totalX += -position.y;
             totalY += position.x * Math.cos(Math.toRadians(cameraPitchDegrees)) - position.z * Math.sin(Math.toRadians(cameraPitchDegrees));
             totalZ += position.x * Math.sin(Math.toRadians(cameraPitchDegrees)) + position.z * Math.cos(Math.toRadians(cameraPitchDegrees));
-
+            idCounter++;
         }
 
         // Check if no April tags were found and if not all 4 tags are visible
@@ -189,7 +190,7 @@ public class Vision {
         double averageX = totalX / idCounter + offsetX;
         // negative because normal y Pos value is downward
         double averageY = totalY / idCounter - offsetY - distanceToGoalY;
-        double averageZ = totalZ / idCounter - offsetZ;
+        double averageZ = totalZ / idCounter + offsetZ; // forward to backward
 
         // Find Averaged distance
         double distanceToTag = find3DDistance(
