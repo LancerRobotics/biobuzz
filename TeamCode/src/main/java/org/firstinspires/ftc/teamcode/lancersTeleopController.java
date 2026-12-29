@@ -26,7 +26,9 @@ public class lancersTeleopController {
      *   D-pad up / down: adjust hood
      *   Back: reset Limelight aim correction
      *   Right bumper: feed one game piece when turret/flywheel are ready
-     *   A/Y, left stick, right stick, triggers, Start, and stick buttons: unused
+     *   A: toggle turret auto-aim / manual
+     *   Left stick X: turn the turret (manual mode only)
+     *   Y, right stick, left trigger, and stick buttons: unused
      */
 
     private final outtake.AimTarget aimTarget;
@@ -42,11 +44,14 @@ public class lancersTeleopController {
     private boolean previousShoot;
     private boolean previousTrimLeft;
     private boolean previousTrimRight;
+    private boolean previousReset;
     private boolean previousHoodUp;
     private boolean previousHoodDown;
     private boolean previousBack;
     private boolean previousRampToggle;
     private boolean intakeRampFoldedDown;
+    private boolean previousFlywheelTrigger;
+    private boolean previousTurretManualToggle;
     private boolean initialized;
 
     // Set starting cordinates/heading
@@ -67,7 +72,7 @@ public class lancersTeleopController {
     // Setting up the odopods
     public void init(HardwareMap hardwareMap, Telemetry telemetry) {
         this.telemetry = telemetry;
-        robotSubsystem = new robot(hardwareMap, telemetry, true, false, false); // Craeting a robot object
+        robotSubsystem = new robot(hardwareMap, telemetry, false, false); // Creating a robot object
         robotSubsystem.setStartingPose(startX, startY, startHeading);
         robotSubsystem.initializeMonteCarloLocalization(startX, startY, startHeading);
         robotSubsystem.outtake.initializeFieldSide(startY);
@@ -134,14 +139,24 @@ public class lancersTeleopController {
         }
         previousRampToggle = gamepad2.b;
 
+        // Flywheel speed control
+        if (gamepad2.right_trigger_pressed && !previousFlywheelTrigger) {
+            robotSubsystem.outtake.switchFlywheelSpeed();
+        }
+        previousFlywheelTrigger = gamepad2.right_trigger_pressed;
+
         if (gamepad2.dpad_left && !previousTrimLeft) {
             robotSubsystem.outtake.trimTurret(false);
         }
         if (gamepad2.dpad_right && !previousTrimRight) {
             robotSubsystem.outtake.trimTurret(true);
         }
+        if (gamepad2.start && !previousReset) {  // set zeroOffset to current turret angle
+            robotSubsystem.outtake.resetTurretZeroOffset();
+        }
         previousTrimLeft = gamepad2.dpad_left;
         previousTrimRight = gamepad2.dpad_right;
+        previousReset = gamepad2.start;
 
         if (gamepad2.dpad_up && !previousHoodUp) {
             robotSubsystem.outtake.adjustHood(true);
@@ -151,6 +166,14 @@ public class lancersTeleopController {
         }
         previousHoodUp = gamepad2.dpad_up;
         previousHoodDown = gamepad2.dpad_down;
+
+        // A toggles manual turret control; in manual, gamepad2 left stick X turns the turret.
+        if (gamepad2.a && !previousTurretManualToggle) {
+            robotSubsystem.outtake.toggleTurretManual();
+        }
+        previousTurretManualToggle = gamepad2.a;
+        // DIRECTION MAY BE INCORRECT
+        robotSubsystem.outtake.setManualTurretInput(gamepad2.left_stick_x);
 
         if (gamepad2.back && !previousBack) {
             camera.resetCorrection();

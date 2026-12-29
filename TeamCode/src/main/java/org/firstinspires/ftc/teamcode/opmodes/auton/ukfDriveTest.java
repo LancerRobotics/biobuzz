@@ -12,7 +12,7 @@ public class ukfDriveTest extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        robot bot = new robot(hardwareMap, telemetry, false, false, true);
+        robot bot = new robot(hardwareMap, telemetry, false, true);
         UKF ukf;
         try {
             bot.update();

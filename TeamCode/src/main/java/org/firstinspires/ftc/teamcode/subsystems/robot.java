@@ -54,7 +54,6 @@ public class robot {
     public robot(
             HardwareMap hardwareMap,
             Telemetry telem,
-            boolean outtakeVelocity,
             boolean redMode,
             boolean autonMode
     ) {
@@ -67,7 +66,6 @@ public class robot {
         intake = new intake(hardwareMap);
         outtake = new outtake();
         outtake.init(hardwareMap);
-        outtake.setFlywheelEnabled(outtakeVelocity);
         odo = hardwareMap.get(GoBildaPinpointDriver.class, lancersBotConfig.PINPOINT);
         odo.setOffsets(PINPOINT_X_OFFSET_IN, PINPOINT_Y_OFFSET_IN, DistanceUnit.INCH);
         odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);

@@ -32,6 +32,13 @@ public class outtake {
         FEEDING
     }
 
+    private enum FlywheelSpeed {
+        OFF,
+        LOW,
+        MEDIUM,
+        HIGH
+    }
+
     // TODO: measure the turret pivot relative to the Pinpoint origin and update these offsets.
     private static final double TURRET_PIVOT_FORWARD_IN = 0.0;
     private static final double TURRET_PIVOT_LEFT_IN = 0.0;
@@ -86,6 +93,8 @@ public class outtake {
     private static final double TARGET_RATE_FILTER_ALPHA = 0.35;
     private static final double TARGET_RATE_DEADBAND_DEG = 0.1;
     private static final double DEADBAND_DEGREES = 2.0;
+    // Manual mode ignores stick values smaller than this, so stick drift doesn't move the turret.
+    private static final double MANUAL_TURRET_DEADBAND = 0.1;
     // TODO: set this threshold from moving-target tests before allowing shots at speed.
     private static final double AIM_RATE_ERROR_TOLERANCE_DEG_PER_SEC = 25.0;
 
@@ -108,11 +117,18 @@ public class outtake {
     private static final double FLYWHEEL_TOLERANCE_MIN_TPS = 40.0;
     private static final double FLYWHEEL_TOLERANCE_FRACTION = 0.04;
 
+    // LOW / MEDIUM as fractions of the HIGH (max achievable) velocity.
+    private static final double FLYWHEEL_LOW_FRACTION = 0.33;
+    private static final double FLYWHEEL_MEDIUM_FRACTION = 0.66;
+
     // ------------------------------------------------------------------------------------
     // Configuration / hardware
     // ------------------------------------------------------------------------------------
     private DcMotorEx turretMotor;
     private DcMotorEx flywheelMotor;
+    // HIGH speed: the fastest velocity (ticks/s) the closed loop can actually hold, from the
+    // motor type selected in the Driver Station configuration. Set in init().
+    private double flywheelMaxTicksPerSecond = 0.0;
     private DcMotor feederMotor;
     private Servo hoodServo;
     private double hoodPosition = HOOD_DEFAULT_POSITION;
@@ -121,6 +137,10 @@ public class outtake {
     // State
     // ------------------------------------------------------------------------------------
     private double turretZeroOffset = 0.0;
+    private boolean turret_on = true;
+    // Manual mode: the driver's stick drives the turret directly and auto-aim is ignored.
+    private boolean turretManual = false;
+    private double manualTurretInput = 0.0;
     private double desiredTurretDegrees = 0.0;
     private double desiredTurretRateDegPerSec = 0.0;
     private double errorDegrees = 0.0;
@@ -129,7 +149,7 @@ public class outtake {
     private boolean hasPreviousTurretTarget = false;
     private boolean aboveMidline;
 
-    private boolean flywheelEnabled = true;
+    private FlywheelSpeed flywheelSpeed = FlywheelSpeed.HIGH;
     private double targetFlywheelVelocity = 0.0;
     private ShotState shotState = ShotState.IDLE;
     private long shotStateStartedNanos;
@@ -150,6 +170,9 @@ public class outtake {
 
         flywheelMotor = initFlywheel(
                 hardwareMap, lancersBotConfig.FLYWHEEL_MOTOR, FLYWHEEL_P, FLYWHEEL_F);
+        // Only correct if the flywheel's motor type is set right in the robot configuration.
+        flywheelMaxTicksPerSecond =
+                flywheelMotor.getMotorType().getAchieveableMaxTicksPerSecond();
         feederMotor = hardwareMap.get(DcMotor.class, lancersBotConfig.FEEDER_MOTOR);
         feederMotor.setDirection(FEEDER_DIRECTION);
         feederMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -304,6 +327,31 @@ public class outtake {
         // Linear error on purpose: wrapping the error would send the turret through the cables.
         errorDegrees = desiredTurretDegrees - currentDegrees;
 
+        if (!turret_on) {
+            // Turret disabled: no power, and forget the rate history so re-enabling starts clean.
+            // errorDegrees is still updated, so isTurretAimed() is true only if the driver
+            // points the robot so the parked turret actually faces the goal.
+            stopTurret();
+            desiredTurretRateDegPerSec = 0.0;
+            lastUpdateNanos = 0L;
+            hasPreviousTurretTarget = false;
+            return;
+        }
+
+        if (turretManual) {
+            // Stick right (+) turns the turret right (clockwise), which is -degrees here.
+            double stick = Math.abs(manualTurretInput) < MANUAL_TURRET_DEADBAND
+                    ? 0.0
+                    : manualTurretInput;
+            double manualPower = -stick * MAX_POWER;
+            turretMotor.setPower(applyTurretSoftLimits(manualPower, currentDegrees));
+            // Forget auto-aim rate history so switching back to auto starts clean.
+            desiredTurretRateDegPerSec = 0.0;
+            lastUpdateNanos = 0L;
+            hasPreviousTurretTarget = false;
+            return;
+        }
+
         long now = System.nanoTime();
         double dt = (lastUpdateNanos == 0L) ? 0.0 : (now - lastUpdateNanos) / 1e9;
         if (hasPreviousTurretTarget && dt > 1e-3 && dt <= 0.25) {
@@ -340,15 +388,18 @@ public class outtake {
         }
         power = Math.max(-MAX_POWER, Math.min(MAX_POWER, power));
 
-        // Hard safety: never push further past the soft limits (inward is still allowed).
+        turretMotor.setPower(applyTurretSoftLimits(power, currentDegrees));
+    }
+
+    /** Hard safety: never push further past the soft limits (inward is still allowed). */
+    private static double applyTurretSoftLimits(double power, double currentDegrees) {
         if (currentDegrees > SOFT_LIMIT_MAX_DEG && power > 0) {
-            power = 0.0;
+            return 0.0;
         }
         if (currentDegrees < SOFT_LIMIT_MIN_DEG && power < 0) {
-            power = 0.0;
+            return 0.0;
         }
-
-        turretMotor.setPower(power);
+        return power;
     }
 
     static double selectTurretTarget(double requestedAngle, double currentDegrees) {
@@ -374,6 +425,27 @@ public class outtake {
     }
 
     private void updateFlywheel(double distance) {
+        if (flywheelMotor == null) {
+            return;
+        }
+
+        // Velocities are in encoder ticks/second, the unit setVelocity() expects.
+        if (flywheelSpeed == FlywheelSpeed.OFF){
+            targetFlywheelVelocity = 0.0;
+        }else if (flywheelSpeed == FlywheelSpeed.LOW){
+            targetFlywheelVelocity = FLYWHEEL_LOW_FRACTION * flywheelMaxTicksPerSecond;
+        }else if (flywheelSpeed == FlywheelSpeed.MEDIUM) {
+            targetFlywheelVelocity = FLYWHEEL_MEDIUM_FRACTION * flywheelMaxTicksPerSecond;
+        }else if (flywheelSpeed == FlywheelSpeed.HIGH){
+            targetFlywheelVelocity = flywheelMaxTicksPerSecond;
+        }
+
+        if (targetFlywheelVelocity != 0.0) {
+            flywheelMotor.setVelocity(targetFlywheelVelocity);
+        }else{
+            flywheelMotor.setPower(0.0);
+        }
+        /*
         if (Double.isNaN(distance) || Double.isInfinite(distance) || distance < 0) {
             targetFlywheelVelocity = 0.0;
         } else {
@@ -388,9 +460,28 @@ public class outtake {
         } else {
             flywheelMotor.setPower(0.0);
         }
+
+        */
+    }
+
+    public void switchFlywheelSpeed(){ // moves between OFF, LOW, MEDIUM, HIGH in order
+        if (flywheelSpeed == FlywheelSpeed.OFF){
+            flywheelSpeed = FlywheelSpeed.LOW;
+
+        } else if (flywheelSpeed == FlywheelSpeed.LOW) {
+            flywheelSpeed = FlywheelSpeed.MEDIUM;
+
+        } else if (flywheelSpeed == FlywheelSpeed.MEDIUM) {
+            flywheelSpeed = FlywheelSpeed.HIGH;
+
+        } else if (flywheelSpeed == FlywheelSpeed.HIGH){
+            flywheelSpeed = FlywheelSpeed.OFF;
+
+        }
     }
 
     // Required flywheel velocity (ticks/s) for a given distance, interpolated from the table.
+    /* UNUSED RN
     public double getFlywheelVelocityForDistance(double distance) {
         int lastIndex = DISTANCES.length - 1;
 
@@ -410,6 +501,8 @@ public class outtake {
         }
         return 0.0;
     }
+
+     */
 
     // ====================================================================================
     // Firing
@@ -490,17 +583,12 @@ public class outtake {
         return hoodPosition;
     }
 
-    /** Spin the flywheel up (true) or let it coast down (false). */
-    public void setFlywheelEnabled(boolean enabled) {
-        flywheelEnabled = enabled;
-    }
-
     public boolean isFlywheelAtSpeed() {
         return isFlywheelAtSpeed(flywheelMotor, targetFlywheelVelocity);
     }
 
     private boolean isFlywheelAtSpeed(DcMotorEx motor, double targetVelocity) {
-        if (!flywheelEnabled || motor == null || targetVelocity <= 0) {
+        if (flywheelSpeed == FlywheelSpeed.OFF || motor == null || targetVelocity <= 0) {
             return false;
         }
         double tolerance = Math.max(FLYWHEEL_TOLERANCE_MIN_TPS,
@@ -509,6 +597,11 @@ public class outtake {
     }
 
     public boolean isTurretAimed() {
+        if (turretManual) {
+            // The driver is aiming by eye, so allow firing once the turret has stopped moving.
+            return Math.abs(getCurrentTurretRateDegPerSec())
+                    <= AIM_RATE_ERROR_TOLERANCE_DEG_PER_SEC;
+        }
         return Math.abs(errorDegrees) <= AIM_READY_TOLERANCE_DEG
                 && Math.abs(desiredTurretRateDegPerSec - getCurrentTurretRateDegPerSec())
                 <= AIM_RATE_ERROR_TOLERANCE_DEG_PER_SEC;
@@ -557,12 +650,19 @@ public class outtake {
         turretZeroOffset += amount;
     }
 
+    public void resetTurretZeroOffset(){
+        turretZeroOffset = getCurrentTurretDegrees();
+    }
+
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Robot above midline", aboveMidline);
+        telemetry.addData("Turret on", turret_on);
+        telemetry.addData("Turret mode", turretManual ? "MANUAL" : "AUTO");
         telemetry.addData("Shared turret target/now/err (deg)", "%.1f / %.1f / %.1f",
                 desiredTurretDegrees, getCurrentTurretDegrees(), errorDegrees);
         telemetry.addData("Turret target rate (deg/s)", "%.1f", desiredTurretRateDegPerSec);
         telemetry.addData("Turret current rate (deg/s)", "%.1f", getCurrentTurretRateDegPerSec());
+        telemetry.addData("Flywheel speed mode", flywheelSpeed);
         telemetry.addData("Flywheel velocity target/now (tps)", "%.0f / %.0f",
                 targetFlywheelVelocity, getFlywheelVelocityNow());
         telemetry.addData("Turret aimed / flywheel ready", isTurretAimed()
@@ -574,6 +674,41 @@ public class outtake {
     // ====================================================================================
     // Stop
     // ====================================================================================
+
+    /** Flip the turret motor between on (aiming) and off (no power). */
+    public void toggleTurret() {
+        setTurretOn(!turret_on);
+    }
+
+    public void setTurretOn(boolean on) {
+        turret_on = on;
+        if (!on) {
+            stopTurret();
+        }
+    }
+
+    public boolean isTurretOn() {
+        return turret_on;
+    }
+
+    /** Switch between auto-aim and manual (stick-driven) turret control. */
+    public void toggleTurretManual() {
+        setTurretManual(!turretManual);
+    }
+
+    public void setTurretManual(boolean manual) {
+        turretManual = manual;
+        manualTurretInput = 0.0;
+    }
+
+    public boolean isTurretManual() {
+        return turretManual;
+    }
+
+    /** Stick value (-1..1, + = turn right). Only used in manual mode; call every loop. */
+    public void setManualTurretInput(double stick) {
+        manualTurretInput = Math.max(-1.0, Math.min(1.0, stick));
+    }
 
     public void stopTurret() {
         if (turretMotor != null) {
@@ -587,6 +722,7 @@ public class outtake {
         if (flywheelMotor != null) {
             flywheelMotor.setPower(0.0);
         }
+        flywheelSpeed = FlywheelSpeed.OFF;
         stopFeeder();
     }
 
